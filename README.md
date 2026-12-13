@@ -1,54 +1,62 @@
-# 🍞 Resume Maker
+# AI job search copilot
 
-**An open-source AI job search copilot by Mianbao Career (面包 Career)**
+**Find jobs that fit your experience, even when you don't know which job titles to search for.**
 
-Start with a resume you can edit in your browser. Our goal is to help you discover roles that fit your experience, understand why they match, and tailor a resume for each application.
+We're building an open-source assistant that turns your resume and preferences into a career profile, searches for relevant openings, and explains why each role might suit you. When you find a job you like, you can tailor a copy of your resume for that application.
 
-- **Available today** · [Local resume editor](#try-the-editor) and [Resume Agent API](#resume-agent-api)
-- **On the roadmap** · [Career profiles, automatic job search, and tailored resumes](#roadmap)
+By **Mianbao Career (面包 Career)** · [Try the editor](#quick-start) · [Roadmap](#roadmap) · [Developer guide](#developer-guide)
 
-## Try the editor
+## What you can do today
 
-With Node.js and npm installed, run these commands from the repository root.
+Edit your resume directly on an A4 preview. Click a description to rewrite it, reorder entries within a section, and choose between two layouts and six accent colors. Your draft stays in your browser as you edit. Use **Print → Save as PDF** to save a copy locally.
+
+The editor runs without an account or API key. Career profiles, automatic job search, and role-specific resume versions are on the roadmap.
+
+## Roadmap
+
+### Connect the editor to the Resume Agent
+
+Configure a model, chat about your latest edits, and export the current version as a PDF or Word document from the standalone app.
+
+### Build your career profile
+
+Start with a PDF or DOCX resume. Review the skills and experience the copilot identifies, then add the things a resume rarely says, like where you want to live, whether you prefer remote work, and which roles you want to explore.
+
+### Find jobs that match
+
+If your resume mentions speeding up models on GPUs, the copilot could search for *inference engineer* roles even if you've never held that title. It will group duplicate listings and link to the original postings. Each match will show which requirements your experience supports and what still needs clarification.
+
+### Tailor a resume for each application
+
+Choose a listing or paste a job description. Review each proposed change, keep the edits you like, and save a separate version for that role. Your original resume stays intact.
+
+### Continue with Mianbao Career
+
+We plan to offer ongoing job recommendations and mock interviews based on a role you select. Connecting to Mianbao Career will be optional. You'll be able to review which profile, resume, and job details to share first.
+
+## Quick start
+
+<details>
+<summary>Run the local editor with Node.js and npm</summary>
 
 ```bash
-cd frontend
+git clone https://github.com/mianbao-ai/resume-maker.git
+cd resume-maker/frontend
 npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. You can edit the sample resume without an account, a model key, or a running backend. The editor interface is in Chinese.
+Open <http://localhost:5173>. The interface is in Chinese. Start with the sample resume and reload the page to see your saved edits.
 
-- Click text in the A4 preview to edit your contact details, summary, experience, projects, education, and skills.
-- Reorder or delete work, project, and education entries.
-- Choose a professional or minimal layout and one of six accent colors.
-- Reload the page to resume editing your draft. The browser stores it in `localStorage`.
-- Use your browser's **Print** command to print or save a PDF locally.
+</details>
 
-> [!IMPORTANT]
-> The **Sync**, **Chat**, and **Export PDF** controls depend on the backend. The standalone app does not yet sign in to the Agent API, and the sample document's section order needs to be aligned with the backend. Use browser printing for local PDF output.
+> [!NOTE]
+> **Sync**, **Chat**, and **Export PDF** require the backend. We're still connecting the standalone editor to session authentication and aligning its section order with the API. For now, use the browser's print dialog to save a PDF.
 
-## Roadmap
+## Developer guide
 
-The design centers on **one editable career profile and a separate resume for each opportunity**. Your profile holds your experience and preferences. Each resume highlights the parts that matter for a specific role.
-
-| Milestone | What you'll be able to do |
-| --- | --- |
-| 1. Standalone setup | Import a PDF or DOCX, configure your model, and use chat and export with your latest edits. |
-| 2. Career profile | Review skills and experience extracted from your resume. Correct AI suggestions and add preferences such as location, role, and work style. |
-| 3. Automatic job search | Search across configurable sources using your profile. Review deduplicated listings with source links, evidence for each match, and gaps to investigate. |
-| 4. Tailored resumes | Paste a job description or select a listing. Review suggested edits one by one and save a job-specific version while keeping your original. |
-| 5. Mianbao Career integration | Opt in to ongoing job recommendations and practice interviews based on the role and resume you choose. |
-
-For example, a candidate with CUDA projects could discover inference engineering roles, see which requirements their projects already demonstrate, and decide whether to highlight a benchmark in a tailored resume. If the result is missing, the assistant should ask for it before suggesting a number.
-
-### Local data and optional services
-
-Today, editing saves the draft in the current browser. Sync sends resume data to the configured backend. Agent chat uses a model provider that can receive resume content and conversation history.
-
-We plan to keep profile editing and job search with user-configured sources available in the open-source app. Connecting to **Mianbao Career** will be optional. You'll be able to review what would be shared before transferring a profile, resume, or job description.
-
-## Resume Agent API
+<details>
+<summary>Resume Agent API and backend setup</summary>
 
 The FastAPI backend stores versioned resume documents, messages, and edit proposals in SQLite by default. It supports goal setting, streaming chat, proposal review, and PDF and DOCX generation. The web editor currently displays chat text only and does not yet expose proposal review.
 
@@ -81,7 +89,12 @@ All routes below use the `/api/resume-agent` prefix. Session routes require a be
 | POST | `/sessions/{id}/export/docx` | Download a Word document |
 | POST | `/sessions/{id}/export/pdf` | Download a PDF |
 
-### Configuration
+</details>
+
+<details>
+<summary>Configuration and data privacy</summary>
+
+The editor stores the current draft in `localStorage`. Sync sends resume data to the configured backend. Agent chat can send resume content and conversation history to the selected model provider.
 
 Set model credentials in the backend environment only. Keep them out of the repository and client-side `VITE_*` variables.
 
@@ -93,7 +106,10 @@ Set model credentials in the backend environment only. Keep them out of the repo
 | `DEEPSEEK_API_KEY` | Backend | Key for the default DeepSeek chat provider. |
 | `ARK_API_KEY` | Backend | Key for chat requests that select Doubao. |
 
-## Development
+</details>
+
+<details>
+<summary>Project structure and tests</summary>
 
 | Path | Responsibility |
 | --- | --- |
@@ -110,6 +126,8 @@ Run checks from the repository root after installing both sets of dependencies.
 (cd frontend && npm run build)
 (cd backend && SQL_DATABASE_URL=sqlite+aiosqlite:///:memory: .venv/bin/python -m pytest)
 ```
+
+</details>
 
 <details>
 <summary>Maintainers · Sync the Resume Agent subtree</summary>
