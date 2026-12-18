@@ -92,7 +92,7 @@ try {
     if (await fetch(url + '/health').catch(() => null)) break
     await wait(200)
   }
-  browser = await chromium.launch()
+  browser = await chromium.launch({executablePath: process.env.CHROME_PATH || undefined})
   page = await browser.newPage({ viewport: { width: 1440, height: 940 } })
   page.setDefaultTimeout(8000)
   const shot = async (name) => {
