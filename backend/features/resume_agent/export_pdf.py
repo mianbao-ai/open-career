@@ -12,11 +12,11 @@ from tempfile import TemporaryDirectory
 import time
 from typing import Any, Dict, Iterable, List
 
-import fitz
+import pymupdf as fitz
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from loguru import logger
 
-from .export_docx import TEMPLATE_THEMES, build_docx
+from .export_docx import TEMPLATE_THEMES, build_docx, document_theme
 from .layout import get_resume_layout
 from .mapping import contact_line_parts
 from .photo import photo_bytes
@@ -58,7 +58,7 @@ def _build_pdf_with_story(resume_document: Dict[str, Any]) -> bytes:
     template_id = resume_document.get("templateId")
     if template_id not in TEMPLATE_THEMES:
         template_id = "tech-elegant-v1"
-    theme = TEMPLATE_THEMES[template_id]
+    theme = document_theme(template_id, resume_document)
     primary = "#" + "".join(f"{value:02X}" for value in theme["primary"])
     secondary = "#" + "".join(f"{value:02X}" for value in theme["secondary"])
     body_color = "#" + "".join(f"{value:02X}" for value in theme["body"])
@@ -270,13 +270,16 @@ def _build_pdf_with_story(resume_document: Dict[str, Any]) -> bytes:
     writer = fitz.DocumentWriter(output)
     page_rect = fitz.paper_rect("a4")
     content_rect = fitz.Rect(30, 34, page_rect.width - 30, page_rect.height - 34)
-    while True:
+    for _ in range(80):
         device = writer.begin_page(page_rect)
         more, _ = story.place(content_rect)
         story.draw(device)
         writer.end_page()
         if not more:
             break
+    else:
+        writer.close()
+        raise ValueError("无法在 80 页内完成简历排版")
     writer.close()
     return output.getvalue()
 
@@ -377,7 +380,7 @@ def _build_pdf_from_html(html: str, css: str, browser_binary: str) -> bytes:
         "<!doctype html><html><head><meta charset=\"utf-8\"><style>"
         + css
         + print_css
-        + "</style></head><body>"
+        + """</style><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"></head><body>"""
         + html
         + "</body></html>"
     )

@@ -1,0 +1,11 @@
+services:
+  open-career:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - career-data:/app/backend/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+volumes:
+  career-data:

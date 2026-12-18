@@ -24,7 +24,7 @@ those lists. Empty source sections stay empty. Text is copied, never translated.
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from uuid import uuid4
 
@@ -93,7 +93,7 @@ _LANGUAGE_TOKEN = re.compile(
 
 
 def _now_iso() -> str:
-    return datetime.utcnow().isoformat()
+    return datetime.now(timezone.utc).isoformat()
 
 
 def _sid(prefix: str) -> str:

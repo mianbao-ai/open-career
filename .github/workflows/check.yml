@@ -1,0 +1,22 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  local-workflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r backend/requirements.txt pytest
+      - run: python -m pytest backend -q
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run build
+      - run: frontend/node_modules/.bin/playwright install --with-deps chromium
+      - run: PYTHON=python node frontend/tests/journey.mjs
+      - run: docker compose build

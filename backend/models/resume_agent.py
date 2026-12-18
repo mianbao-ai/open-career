@@ -1,5 +1,6 @@
 """Resume Agent persistence models."""
-from datetime import datetime
+
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import uuid4
 
@@ -23,8 +24,8 @@ class ResumeAgentSession(SQLModel, table=True):
     audience: str = Field(default="general", max_length=50)
     resume_document_json: dict = Field(default_factory=dict, sa_column=Column(JSON))
     document_version: int = Field(default=1)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class ResumeAgentMessage(SQLModel, table=True):
@@ -36,7 +37,7 @@ class ResumeAgentMessage(SQLModel, table=True):
     content: str
     intent: Optional[str] = Field(default=None, max_length=40)
     payload_json: Optional[dict] = Field(default=None, sa_column=Column(JSON))
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class ResumeAgentProposal(SQLModel, table=True):
@@ -50,5 +51,5 @@ class ResumeAgentProposal(SQLModel, table=True):
     rationale: str
     patches_json: list = Field(default_factory=list, sa_column=Column(JSON))
     risk_notes_json: list = Field(default_factory=list, sa_column=Column(JSON))
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

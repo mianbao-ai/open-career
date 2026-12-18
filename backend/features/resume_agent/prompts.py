@@ -315,7 +315,10 @@ def _compact_document(doc: Dict[str, Any], target_role: Optional[str] = None) ->
         "projects": doc.get("projects") or [],
         "experiences": doc.get("experiences") or [],
         "research": doc.get("research") or [],
-        "awards": doc.get("awards") or [],
+        **{key: doc.get(key) or [] for key in (
+            "awards", "languages", "courses", "strengths", "volunteering",
+            "interests", "industryExpertise", "custom",
+        )},
         "skills": doc.get("skills") or [],
         "selfEvaluation": doc.get("selfEvaluation") or "",
     }

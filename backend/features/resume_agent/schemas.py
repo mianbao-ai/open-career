@@ -20,7 +20,7 @@ class ResumeGoalInput(BaseModel):
     target_organization: Optional[str] = Field(default=None, max_length=255)
     target_role: Optional[str] = Field(default=None, max_length=255)
     research_direction: Optional[str] = Field(default=None, max_length=500)
-    job_description: Optional[str] = Field(default=None, max_length=20_000)
+    job_description: Optional[str] = Field(default=None, max_length=60_000)
     additional_context: Optional[str] = Field(default=None, max_length=2_000)
 
 
@@ -96,7 +96,6 @@ class CreateSessionResponse(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     audience: Optional[ResumeAudience] = None
-    model: Literal["deepseek-v4", "doubao-seed-2.1-pro"] = "deepseek-v4"
     skill_id: Optional[Literal["compress_one_page"]] = None
     page_count: Optional[int] = Field(default=None, ge=1, le=20)
 

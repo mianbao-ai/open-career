@@ -1,46 +1,69 @@
-"""Resume Maker backend entry point.
+"""Open Career runs a single local workspace on one origin."""
 
-This mirrors the website server layout: ``backend`` is the import root and
-feature packages live directly under ``features``.
-"""
-import os
 from contextlib import asynccontextmanager
+from pathlib import Path
+from dotenv import load_dotenv
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+load_dotenv(Path(__file__).with_name(".env"))
 
-from infrastructure.database.sql import close_db, init_db
-from features.resume_agent.api import router as resume_agent_router
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from infrastructure.database.sql import init_db, close_db
+from features.resume_agent.api import router as editor
+import interviews
+import jobs
+import providers
+import workspace
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app):
     await init_db()
+    jobs.init()
+    interviews.init()
     yield
     await close_db()
 
 
-app = FastAPI(
-    title="Resume Maker Agent API",
-    description="Resume Maker using the website Resume Agent runtime",
-    version="0.2.0",
-    lifespan=lifespan,
+app = FastAPI(title="Open Career", lifespan=lifespan)
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"],
 )
 
-origins = os.getenv(
-    "CORS_ORIGINS",
-    "http://localhost:5173,http://127.0.0.1:5173",
-).split(",")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[origin.strip() for origin in origins],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-app.include_router(resume_agent_router)
+
+@app.middleware("http")
+async def local_origin(req: Request, call_next):
+    host = req.headers.get("host")
+    if (
+        req.headers.get("origin") not in (None, f"http://{host}", f"https://{host}")
+        or req.headers.get("sec-fetch-site") == "cross-site"
+    ):
+        return JSONResponse({"detail": "仅允许同源访问"}, 403)
+    response = await call_next(req)
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if req.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+def health():
     return {"status": "ok"}
+
+
+for router in (
+    editor,
+    workspace.router,
+    jobs.router,
+    interviews.router,
+    providers.router,
+):
+    app.include_router(router)
+
+dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+if dist.is_dir():
+    app.mount("/", StaticFiles(directory=dist, html=True))

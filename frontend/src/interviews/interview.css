@@ -1,0 +1,137 @@
+.oc-interview {
+  width: min(850px, 96%);
+  margin: 0 auto;
+  padding: 24px 8px 60px;
+  color: #19342e;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.oc-interview section {
+  margin: 18px 0;
+  padding: clamp(16px, 3.5vw, 34px);
+  background: white;
+  border: 1px solid #dfe7e3;
+  border-radius: 18px;
+  box-shadow: 0 4px 12px #10392805;
+}
+.oc-interview h2 {
+  font-size: clamp(20px, 2.6vw, 25px);
+  line-height: 1.55;
+  margin: 12px 0;
+  font-weight: 650;
+}
+.oc-interview h3 {
+  margin: 30px 0 10px;
+}
+.oc-interview p {
+  color: #566b64;
+  font-size: 14px;
+  white-space: pre-wrap;
+  line-height: 1.8;
+  margin: 12px 0;
+}
+.oc-interview [role='alert'] {
+  color: #9e4426;
+  background: #fff2ed;
+  border-radius: 9px;
+  padding: 10px;
+}
+.oc-interview small {
+  font-size: 13px;
+  color: #116b58;
+  font-weight: 600;
+}
+.oc-interview summary {
+  color: #116b58;
+  cursor: pointer;
+  font-size: 14px;
+}
+.oc-interview details {
+  margin: 14px 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #eef5f2;
+}
+.oc-interview progress {
+  height: 10px;
+  accent-color: #116b58;
+}
+.oc-interview button,
+.oc-interview select {
+  border-radius: 10px;
+  border: 1px solid #d7e2dd;
+  padding: 9px 14px;
+  color: #24433a;
+  background: white;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.oc-interview button:hover {
+  border-color: #116b58;
+  color: #116b58;
+}
+.oc-interview button.iv-main {
+  color: white;
+  background: #116b58;
+  border-color: #116b58;
+}
+.oc-interview button.iv-main:hover {
+  background: #085447;
+}
+.oc-interview button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.oc-interview button svg {
+  width: 17px;
+  height: 17px;
+}
+.oc-interview .iv-record,
+.oc-interview .iv-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.oc-interview .iv-record {
+  padding: 16px 20px;
+  margin: 10px 0;
+}
+.oc-interview .iv-record div {
+  flex: 1;
+  min-width: min(200px, 100%);
+}
+.oc-interview .iv-record p {
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+.oc-interview textarea {
+  display: block;
+  margin: 20px 0;
+  padding: 14px;
+  resize: vertical;
+  border: 1px solid #d7e2dd;
+  border-radius: 12px;
+  width: 100%;
+  min-height: 130px;
+  color: inherit;
+  background: #fbfcfc;
+  font: inherit;
+}
+.oc-interview textarea:focus {
+  outline: 2px solid #116b58;
+}
+.oc-interview label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.oc-interview input {
+  accent-color: #116b58;
+}

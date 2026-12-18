@@ -1,147 +1,55 @@
-# AI job search copilot
+# Open Career
 
-**Find jobs that fit your experience, even when you don't know which job titles to search for.**
+[English](README.en.md) · [架构与开发](docs/architecture.md) · [MIT](LICENSE)
 
-We're building an open-source assistant that turns your resume and preferences into a career profile, searches for relevant openings, and explains why each role might suit you. When you find a job you like, you can tailor a copy of your resume for that application.
+一款在自己电脑上运行的中文求职工作台。找到感兴趣的岗位后，可以用同一份 JD 制作简历、练习语音面试，再根据复盘调整简历。由面包 Career 开源。
 
-By **Mianbao Career (面包 Career)** · [Try the editor](#quick-start) · [Roadmap](#roadmap) · [Developer guide](#developer-guide)
+![岗位定制简历，左侧逐项审阅修改建议，右侧编辑 A4 预览](docs/resume.png)
 
-## What you can do today
+## 快速开始
 
-Edit your resume directly on an A4 preview. Click a description to rewrite it, reorder entries within a section, and choose between two layouts and six accent colors. Your draft stays in your browser as you edit. Use **Print → Save as PDF** to save a copy locally.
-
-The editor runs without an account or API key. Career profiles, automatic job search, and role-specific resume versions are on the roadmap.
-
-## Roadmap
-
-### Connect the editor to the Resume Agent
-
-Configure a model, chat about your latest edits, and export the current version as a PDF or Word document from the standalone app.
-
-### Build your career profile
-
-Start with a PDF or DOCX resume. Review the skills and experience the copilot identifies, then add the things a resume rarely says, like where you want to live, whether you prefer remote work, and which roles you want to explore.
-
-### Find jobs that match
-
-If your resume mentions speeding up models on GPUs, the copilot could search for *inference engineer* roles even if you've never held that title. It will group duplicate listings and link to the original postings. Each match will show which requirements your experience supports and what still needs clarification.
-
-### Tailor a resume for each application
-
-Choose a listing or paste a job description. Review each proposed change, keep the edits you like, and save a separate version for that role. Your original resume stays intact.
-
-### Continue with Mianbao Career
-
-We plan to offer ongoing job recommendations and mock interviews based on a role you select. Connecting to Mianbao Career will be optional. You'll be able to review which profile, resume, and job details to share first.
-
-## Quick start
-
-<details>
-<summary>Run the local editor with Node.js and npm</summary>
+在 macOS、Linux 或 Windows 的 WSL 中安装 Node.js 20+、npm 和 [uv](https://docs.astral.sh/uv/)。已有 Python 3.12 和 venv 时也可直接运行。
 
 ```bash
-git clone https://github.com/mianbao-ai/resume-maker.git
-cd resume-maker/frontend
-npm ci
-npm run dev
+git clone https://github.com/mianbao-ai/open-career.git
+cd open-career
+./start.sh
 ```
 
-Open <http://localhost:5173>. The interface is in Chinese. Start with the sample resume and reload the page to see your saved edits.
+打开 [本地工作台](http://127.0.0.1:8765)。首次运行需要联网安装依赖。可用 `PORT=8766 ./start.sh` 换端口，用 `./start.sh --build` 重建前端。
+
+使用 Docker 时，在仓库根目录运行 `docker compose up --build`。端口相同，数据保存在命名卷 `career-data`。连接宿主机模型时使用 `host.docker.internal`，确保服务接受来自容器的连接。
+
+## 第一次使用
+
+1. **找到岗位**。打开「岗位发现 → 数据源」手动更新一个公开渠道，或点「导入岗位」粘贴公司、职位和 JD。也支持 CSV / XLSX。首次更新国内企业索引可能下载超过 150 MB。按关键词、城市、招聘类型、来源和截止日期筛选，收藏或加入投递表。实际投递请打开原文。
+2. **准备简历**。在岗位详情点「定制简历」。核对 JD，上传可复制文字的 PDF、DOCX、TXT，或从零填写。扫描件需要先做 OCR。在「我的简历」可以指定搜索用的简历，回到岗位页选择「简历关键词匹配」。排序依据是技能词重合数。
+3. **针对 JD 修改**。从已有简历创建副本可保留原稿。使用「诊断匹配」「按 JD 改写」或对话补充事实。逐项勾选建议，可先改写建议再接受。支持七种模板、模块排序、照片、行内编辑、撤销、主题色、行距、一页精简建议和 Word / PDF 导出。检测到 Chrome 或 Chromium 时优先用页面排版导出 PDF，其余环境回退到 LibreOffice 或内置排版，分页可能不同。
+4. **开始面试**。在编辑器点「模拟面试」，核对 JD 和简历，选择 3、5 或 8 题。可以打字，或点「开启双向语音」允许麦克风。说话可打断朗读，停顿约一秒后自动转写并接话。点「下一题」保存已有回答并停止追问，空白题记为未作答。末题点「完成面试」查看报告。可在「快速面试」继续练习或查看历史。
+
+<details><summary>岗位和面试截图（合成资料）</summary>
+
+![按技能搜索岗位](docs/jobs.png)
+![双向语音与手动切题](docs/voice.png)
 
 </details>
 
-> [!NOTE]
-> **Sync**, **Chat**, and **Export PDF** require the backend. We're still connecting the standalone editor to session authentication and aligning its section order with the API. For now, use the browser's print dialog to save a PDF.
+## 模型与本地数据
 
-## Developer guide
+免登录。无需模型也可以获取和检索岗位、管理投递、按常见中文标题整理简历、手动编辑、导出和文字练习。本机规则只做基础提取和练习统计。需要 AI 功能时，在「模型设置」分别配置兼容 OpenAI 的服务，地址填到 API 根路径，例如 `http://localhost:11434/v1`。模型名和音色填所用服务实际支持的值。无鉴权的本地模型可留空密钥。
 
-<details>
-<summary>Resume Agent API and backend setup</summary>
-
-The FastAPI backend stores versioned resume documents, messages, and edit proposals in SQLite by default. It supports goal setting, streaming chat, proposal review, and PDF and DOCX generation. The web editor currently displays chat text only and does not yet expose proposal review.
-
-### Run the backend
-
-In a new terminal, start from the repository root with Python 3.12.
-
-```bash
-cd backend
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
-```
-
-Check [health](http://localhost:8000/health), inspect [registered skills](http://localhost:8000/api/resume-agent/skills), or open the [interactive API docs](http://localhost:8000/docs). The Vite dev server proxies `/api` and `/health` to port 8000.
-
-All routes below use the `/api/resume-agent` prefix. Session routes require a bearer token for an active user. This repository does not currently expose a sign-in endpoint.
-
-| Method | Path | Purpose |
+| 服务 | 自动追加路径 | 功能和发送内容 |
 | --- | --- | --- |
-| GET | `/skills` | List available skills, including one-page compression |
-| GET, POST | `/sessions` | List sessions, start a new one, or resume an existing one |
-| GET | `/sessions/{id}` | Load the document, messages, and proposals |
-| PUT | `/sessions/{id}/goal` | Set the target role, audience context, and job description |
-| PATCH | `/sessions/{id}/document` | Apply edits against a document version |
-| POST | `/sessions/{id}/chat/stream` | Stream text, questions, and proposals over SSE |
-| POST | `/sessions/{id}/proposals/{proposal_id}/apply` | Accept all or selected edits |
-| POST | `/sessions/{id}/proposals/{proposal_id}/reject` | Decline a proposal |
-| POST | `/sessions/{id}/export/docx` | Download a Word document |
-| POST | `/sessions/{id}/export/pdf` | Download a PDF |
+| 对话 | `/chat/completions` | 生成、诊断、改写、出题和复盘，按操作发送相关 JD、简历、对话、回答。编辑器使用 SSE |
+| STT | `/audio/transcriptions` | 将一段麦克风声音作为 16 kHz 单声道 WAV 上传，读取 JSON 的 text 字段 |
+| TTS | `/audio/speech` | 发送题目或追问，接收可播放的 MP3 音频 |
 
-</details>
+首次使用需确认数据发送范围。也可参照 [后端配置示例](backend/.env.example) 填写 `backend/.env`，界面保存的配置优先。模型服务可能产生费用。语音按语句请求，延迟取决于停顿检测、网络与模型速度。
 
-<details>
-<summary>Configuration and data privacy</summary>
+本地工作区在 `backend/data/`，包含明文模型配置、岗位、简历和面试快照。录音仅为提交转写而临时处理。删除简历不会删除独立的面试记录，可在「快速面试」另行删除。本服务供单人本机使用，只绑定回环地址。请勿分享配置和数据目录。
 
-The editor stores the current draft in `localStorage`. Sync sends resume data to the configured backend. Agent chat can send resume content and conversation history to the selected model provider.
+## 数据来源与贡献
 
-Set model credentials in the backend environment only. Keep them out of the repository and client-side `VITE_*` variables.
+支持 [jobsearchradar 国内企业索引](https://github.com/lijiaqi-AI-Product-Manager/job_radar)、中国电信、南开大学和 Greenhouse / Lever 等公开招聘渠道。仓库不附带第三方岗位数据库。来源可能调整或下线，投递前请核实原文、截止时间和使用权限。使用索引请阅读[上游数据说明](https://github.com/lijiaqi-AI-Product-Manager/job_radar/blob/main/docs/DATA-LICENSE.md)。MIT 许可证适用于项目代码。
 
-| Variable | Where | Purpose |
-| --- | --- | --- |
-| `VITE_API_URL` | Frontend | Backend origin for a separate deployment. Defaults to same-origin requests. |
-| `SQL_DATABASE_URL` | Backend | Defaults to `sqlite+aiosqlite:///./userauth.db`. |
-| `CORS_ORIGINS` | Backend | Comma-separated origins. Defaults to `http://localhost:5173,http://127.0.0.1:5173`. |
-| `DEEPSEEK_API_KEY` | Backend | Key for the default DeepSeek chat provider. |
-| `ARK_API_KEY` | Backend | Key for chat requests that select Doubao. |
-
-</details>
-
-<details>
-<summary>Project structure and tests</summary>
-
-| Path | Responsibility |
-| --- | --- |
-| [frontend/src](frontend/src) | React, TypeScript, and Vite editor, preview, and API client |
-| [backend/main.py](backend/main.py) | FastAPI entry point |
-| [backend/features/resume](backend/features/resume) | Resume parsing and structured fact extraction |
-| [backend/features/resume_agent](backend/features/resume_agent) | Agent sessions, proposals, patch validation, skills, and exports |
-| [backend/models](backend/models) | SQLModel persistence models |
-| [backend/tests](backend/tests) | API and patch tests |
-
-Run checks from the repository root after installing both sets of dependencies.
-
-```bash
-(cd frontend && npm run build)
-(cd backend && SQL_DATABASE_URL=sqlite+aiosqlite:///:memory: .venv/bin/python -m pytest)
-```
-
-</details>
-
-<details>
-<summary>Maintainers · Sync the Resume Agent subtree</summary>
-
-The [sync script](scripts/sync_resume_agent.sh) extracts `server/features/resume_agent` from the website repository's `origin/main`, updates its remote `resume-maker` branch with `--force-with-lease`, and pulls the subtree into `backend/features/resume_agent`. This requires write access to the website repository.
-
-```bash
-WEBSITE_REPO=../website ./scripts/sync_resume_agent.sh
-```
-
-Review the subtree changes and run the checks above before publishing.
-
-</details>
-
-## License
-
-[MIT](LICENSE)
+产品流程参考 [Career Ops](https://github.com/career-ops-hq/career-ops)。欢迎贡献公开数据源适配、简历模板和语音兼容性修复。提交前请按[开发指南](docs/architecture.md)运行检查，使用合成的复现材料。

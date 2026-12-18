@@ -686,7 +686,7 @@ def build_docx(resume_document: Dict[str, Any]) -> bytes:
             if resume_document.get("audience") == "graduate_examiner"
             else "tech-elegant-v1"
         )
-    theme = TEMPLATE_THEMES[template_id]
+    theme = document_theme(template_id, resume_document)
     if template_id == "campus-sidebar-v1":
         return _build_sidebar_docx(resume_document, theme)
 
@@ -1128,3 +1128,12 @@ def build_docx(resume_document: Dict[str, Any]) -> bytes:
     buffer = BytesIO()
     doc.save(buffer)
     return buffer.getvalue()
+
+
+def document_theme(template_id, document):
+    import re
+    theme = TEMPLATE_THEMES[template_id]
+    color = (document.get("formatting") or {}).get("accentColor")
+    if isinstance(color, str) and re.fullmatch(r"#[\da-fA-F]{6}", color):
+        return {**theme, "primary": RGBColor.from_string(color[1:]), "section_rule": color[1:]}
+    return theme

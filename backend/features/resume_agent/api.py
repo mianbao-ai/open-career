@@ -1,14 +1,13 @@
 """Resume Agent API."""
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
-from features.auth.dependencies import get_current_active_user
 from infrastructure.database.sql import get_session as get_db_session
-from models import User
 
 from .export_docx import build_docx
 from .export_pdf import build_pdf
@@ -40,7 +39,6 @@ async def get_skills():
 
 @router.get("/sessions")
 async def list_sessions(
-    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db_session),
 ):
     """List all optimization sessions for the current user (most recent first)."""
@@ -48,7 +46,7 @@ async def list_sessions(
     from models.resume_agent import ResumeAgentSession as Session
     result = await db.execute(
         sql_select(Session)
-        .where(Session.user_id == str(current_user.id))
+        .where(Session.user_id == "local")
         .where(Session.mode == "optimization")
         .order_by(Session.updated_at.desc())
         .limit(20)
@@ -70,12 +68,11 @@ async def list_sessions(
 @router.get("/sessions/{session_id}", response_model=CreateSessionResponse)
 async def get_session(
     session_id: str,
-    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db_session),
 ):
     """Load a specific session with its messages."""
     try:
-        session = await resume_agent_service.get_session_for_user(db, session_id, str(current_user.id))
+        session = await resume_agent_service.get_session_for_user(db, session_id, "local")
     except PermissionError:
         raise HTTPException(status_code=404, detail="Resume agent session not found")
 
@@ -95,11 +92,10 @@ async def get_session(
 async def update_goal(
     session_id: str,
     body: ResumeGoalInput,
-    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db_session),
 ):
     try:
-        session = await resume_agent_service.get_session_for_user(db, session_id, str(current_user.id))
+        session = await resume_agent_service.get_session_for_user(db, session_id, "local")
     except PermissionError:
         raise HTTPException(status_code=404, detail="Resume agent session not found")
 
@@ -117,12 +113,11 @@ async def update_goal(
 @router.post("/sessions", response_model=CreateSessionResponse)
 async def create_session(
     body: CreateSessionRequest,
-    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db_session),
 ):
     session = await resume_agent_service.create_or_load_session(
         db=db,
-        user_id=str(current_user.id),
+        user_id="local",
         source_resume_id=body.source_resume_id,
         audience=body.audience,
         target_role=body.target_role,
@@ -144,11 +139,10 @@ async def create_session(
 async def update_document(
     session_id: str,
     body: UpdateDocumentRequest,
-    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db_session),
 ):
     try:
-        session = await resume_agent_service.get_session_for_user(db, session_id, str(current_user.id))
+        session = await resume_agent_service.get_session_for_user(db, session_id, "local")
         document = await resume_agent_service.update_document(
             db,
             session,
@@ -166,18 +160,17 @@ async def update_document(
 async def chat_stream(
     session_id: str,
     body: ChatRequest,
-    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db_session),
 ):
     try:
-        session = await resume_agent_service.get_session_for_user(db, session_id, str(current_user.id))
+        session = await resume_agent_service.get_session_for_user(db, session_id, "local")
     except PermissionError:
         raise HTTPException(status_code=404, detail="Resume agent session not found")
 
     async def event_stream():
         try:
             async for item in resume_agent_service.chat_stream(
-                db, session, body.message, body.audience, body.model,
+                db, session, body.message, body.audience,
                 skill_id=body.skill_id, page_count=body.page_count,
             ):
                 yield f"event: {item['event']}\ndata: {json.dumps(item['data'], ensure_ascii=False)}\n\n"
@@ -196,11 +189,10 @@ async def apply_proposal(
     session_id: str,
     proposal_id: str,
     body: ApplyProposalRequest,
-    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db_session),
 ):
     try:
-        session = await resume_agent_service.get_session_for_user(db, session_id, str(current_user.id))
+        session = await resume_agent_service.get_session_for_user(db, session_id, "local")
         document, proposal = await resume_agent_service.apply_proposal(
             db, session, proposal_id, body.patch_ids, body.overrides, body.base_version,
         )
@@ -218,11 +210,10 @@ async def apply_proposal(
 async def reject_proposal(
     session_id: str,
     proposal_id: str,
-    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db_session),
 ):
     try:
-        session = await resume_agent_service.get_session_for_user(db, session_id, str(current_user.id))
+        session = await resume_agent_service.get_session_for_user(db, session_id, "local")
         proposal = await resume_agent_service.reject_proposal(db, session, proposal_id)
         return RejectProposalResponse(proposal=resume_agent_service.serialize_proposal(proposal))
     except PermissionError:
@@ -234,19 +225,18 @@ async def reject_proposal(
 @router.post("/sessions/{session_id}/export/docx")
 async def export_docx(
     session_id: str,
-    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db_session),
 ):
     try:
-        session = await resume_agent_service.get_session_for_user(db, session_id, str(current_user.id))
+        session = await resume_agent_service.get_session_for_user(db, session_id, "local")
     except PermissionError:
         raise HTTPException(status_code=404, detail="Resume agent session not found")
 
     if not session.resume_document_json:
         raise HTTPException(status_code=400, detail="当前会话没有可导出的简历")
 
-    content = build_docx(session.resume_document_json)
-    filename = f"resume-{datetime.utcnow().strftime('%Y%m%d')}.docx"
+    content = await run_in_threadpool(build_docx, session.resume_document_json)
+    filename = f"resume-{datetime.now(timezone.utc).strftime('%Y%m%d')}.docx"
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -258,23 +248,22 @@ async def export_docx(
 async def export_pdf(
     session_id: str,
     body: ExportPdfRequest | None = None,
-    current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db_session),
 ):
     try:
-        session = await resume_agent_service.get_session_for_user(db, session_id, str(current_user.id))
+        session = await resume_agent_service.get_session_for_user(db, session_id, "local")
     except PermissionError:
         raise HTTPException(status_code=404, detail="Resume agent session not found")
 
     if not session.resume_document_json:
         raise HTTPException(status_code=400, detail="当前会话没有可导出的简历")
 
-    content = build_pdf(
+    content = await run_in_threadpool(build_pdf,
         session.resume_document_json,
         html=body.html if body else None,
         css=body.css if body else None,
     )
-    filename = f"resume-{datetime.utcnow().strftime('%Y%m%d')}.pdf"
+    filename = f"resume-{datetime.now(timezone.utc).strftime('%Y%m%d')}.pdf"
     return Response(
         content=content,
         media_type="application/pdf",

@@ -1,0 +1,145 @@
+"""OpenAI-compatible services. Only the local server reads provider secrets."""
+
+import json
+import os
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+router = APIRouter(prefix="/api")
+FILE = Path("data/providers.json")
+
+
+class Config(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid", str_strip_whitespace=True, str_max_length=2000
+    )
+    base: str = ""
+    key: str = ""
+    model: str = ""
+    stt_base: str = ""
+    stt_model: str = ""
+    stt_key: str = ""
+    tts_base: str = ""
+    tts_model: str = ""
+    tts_voice: str = ""
+    tts_key: str = ""
+    consent: bool = False
+    clear: list[str] = Field(default_factory=list)
+
+
+def current():
+    if FILE.exists():
+        return Config.model_validate_json(FILE.read_text(encoding="utf8"))
+    return Config(
+        **{
+            field: os.getenv(
+                ("AI_" if field in {"base", "key", "model", "consent"} else "")
+                + field.upper(),
+                "",
+            )
+            for field in Config.model_fields
+            if field != "clear" and field != "consent"
+        },
+        consent=os.getenv("AI_CONSENT", "").lower() in ("true", "1", "yes"),
+    )
+
+
+def settings():
+    config = current()
+    if not config.consent:
+        return {k: "" for k in Config.model_fields}
+    return config.model_dump()
+
+
+@router.get("/settings")
+def public_config():
+    data = current().model_dump(exclude={"clear"})
+    for key in ("key", "stt_key", "tts_key"):
+        data[key + "_set"] = bool(data.pop(key))
+    return data
+
+
+@router.put("/settings")
+def save(config: Config):
+    prev = current()
+    for prefix in ("", "stt_", "tts_"):
+        name = prefix + "base"
+        url = getattr(config, name).rstrip("/")
+        if url:
+            try:
+                parts = urlsplit(url)
+                if (
+                    not parts.hostname
+                    or parts.scheme not in ("http", "https")
+                    or parts.username
+                    or parts.query
+                    or parts.fragment
+                    or "\\" in url
+                    or any(c.isspace() for c in url)
+                ):
+                    raise ValueError
+                _ = parts.port
+            except ValueError:
+                raise HTTPException(
+                    422, "请填写完整的模型服务地址，例如 http://localhost:11434/v1"
+                )
+        setattr(config, name, url)
+        key = prefix + "key"
+        if key in config.clear:
+            setattr(config, key, "")
+        elif not getattr(config, key) and url == getattr(prev, name):
+            setattr(config, key, getattr(prev, key))
+    with tempfile.NamedTemporaryFile(
+        "w", dir=FILE.parent, delete=False, encoding="utf8"
+    ) as tmp:
+        tmp.write(config.model_dump_json(exclude={"clear"}))
+    os.replace(tmp.name, FILE)
+    return public_config()
+
+
+async def stream_chat(messages, stream=True):
+    cfg = settings()
+    if not cfg["base"] or not cfg["model"]:
+        raise ValueError("请在模型设置中填写对话服务并启用 AI。")
+    headers = {"Authorization": "Bearer " + cfg["key"]} if cfg["key"] else {}
+    body = {"model": cfg["model"], "messages": messages, "stream": stream}
+    async with httpx.AsyncClient(timeout=120) as client:
+        async with client.stream(
+            "POST",
+            cfg["base"].rstrip("/") + "/chat/completions",
+            json=body,
+            headers=headers,
+        ) as res:
+            if res.status_code != 200:
+                raise ValueError(
+                    f"对话服务返回 HTTP {res.status_code}，请检查地址、密钥和模型。"
+                )
+            if not stream or "application/json" in res.headers.get("content-type", ""):
+                yield json.loads(await res.aread())["choices"][0]["message"]["content"]
+                return
+            received = False
+            async for line in res.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                raw = line[5:].strip()
+                if raw == "[DONE]":
+                    break
+                choices = json.loads(raw).get("choices")
+                if choices and (text := choices[0].get("delta", {}).get("content")):
+                    received = True
+                    yield text
+            if not received:
+                raise ValueError("模型未返回内容，请检查是否支持流式对话。")
+
+
+async def complete(system: str, prompt: str) -> str:
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": prompt},
+    ]
+    return "".join([text async for text in stream_chat(messages, stream=False)])

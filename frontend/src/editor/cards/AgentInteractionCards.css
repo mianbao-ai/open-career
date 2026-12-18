@@ -1,0 +1,59 @@
+.agent-action-card {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 4%);
+  color: #111827;
+}
+
+.agent-action-card-heading { display: flex; align-items: center; justify-content: flex-start; gap: 6px; margin-bottom: 6px; min-width: 0; }
+.agent-action-card-icon { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; }
+.agent-action-card-icon.confirm,
+.agent-action-card-icon.compare,
+.agent-action-card-icon.inquiry { background: #eff6ff; color: #2563eb; }
+.agent-action-card-heading-copy { display: flex; align-items: baseline; gap: 7px; min-width: 0; flex: 1; }
+.agent-action-card-eyebrow { flex: 0 0 auto; color: #6b7280; font-size: 10px; font-weight: 750; letter-spacing: .045em; white-space: nowrap; }
+.agent-action-card-heading-copy h3 { min-width: 0; margin: 0; overflow: hidden; color: #111827; font-size: 14px; font-weight: 720; line-height: 1.3; letter-spacing: -.015em; text-overflow: ellipsis; white-space: nowrap; }
+.agent-action-card-status { margin-left: auto; padding: 3px 7px; border-radius: 999px; background: #f3f4f6; color: #6b7280; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.agent-action-card-status.done { background: #eff6ff; color: #2563eb; }
+.agent-action-card-hint { margin: 4px 0 0; color: #6b7280; font-size: 10px; line-height: 1.4; }
+.agent-action-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 11px; }
+.agent-action-card-actions button { min-height: 27px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 9px; border: 1px solid transparent; border-radius: 6px; font-size: 10px; font-weight: 700; cursor: pointer; transition: transform 150ms ease, background 150ms ease, border-color 150ms ease; }
+.agent-action-card-actions button:hover:not(:disabled) { transform: translateY(-1px); }
+.agent-action-card-actions .primary { background: #2563eb; color: #fff; }
+.agent-action-card-actions .primary:hover:not(:disabled) { background: #1d4ed8; }
+.agent-action-card-actions .secondary { border-color: #d1d5db; background: #fff; color: #374151; }
+.agent-action-card-actions .secondary:hover:not(:disabled) { border-color: #93c5fd; background: #f8fbff; color: #1d4ed8; }
+.agent-action-card-actions .quiet { background: transparent; color: #6b7280; }
+.agent-action-card-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.agent-compare-own small { color: #9ca3af; font-size: 11px; font-weight: 450; }
+.agent-compare-own textarea { width: 100%; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; outline: none; background: #fff; color: #111827; font: inherit; font-size: 11px; font-weight: 450; line-height: 1.4; resize: vertical; }
+.agent-compare-own textarea:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px rgb(37 99 235 / 12%); }
+
+.agent-compare-stack { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
+.agent-compare-block { padding: 7px 9px; border: 1px solid #e5e7eb; border-radius: 7px; }
+.agent-compare-block.original { background: #f9fafb; }
+.agent-compare-block.suggested { border-color: #bfdbfe; background: #eff6ff; }
+.agent-compare-block > span,
+.agent-compare-own > span { display: block; color: #6b7280; font-size: 10px; font-weight: 750; letter-spacing: .01em; }
+.agent-compare-block.suggested > span { color: #2563eb; }
+.agent-compare-block p { margin: 4px 0 0; color: #374151; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.agent-compare-connector { height: 10px; display: flex; align-items: center; justify-content: center; color: #9ca3af; transform: rotate(90deg); }
+.agent-compare-own { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.agent-compare-own textarea { width: 100%; min-width: 180px; max-width: 100%; min-height: 48px; box-sizing: border-box; background: #fff; resize: horizontal; }
+.agent-action-card-risk { display: flex; align-items: flex-start; gap: 5px; margin-top: 6px; color: #6b7280; font-size: 10px; line-height: 1.45; }
+.agent-action-card-risk svg { flex: 0 0 auto; margin-top: 1px; }
+
+@media (max-width: 560px) {
+  .agent-action-card { padding: 12px; border-radius: 10px; }
+  .agent-action-card h3 { font-size: 14px; }
+}
+
+.agent-compare-label { margin: 8px 0 6px; font-size: 11px; color: #4b5563; font-weight: 650; }
+.agent-compare-block p { white-space: pre-wrap; }
+.agent-compare-own textarea { resize: vertical; }
+.agent-action-card-risk { white-space: pre-wrap; }
+.agent-action-card-error { color: #b91c1c; font-size: 12px; }
+.agent-action-card-actions [role="status"] { font-size: 11px; color: #6b7280; }
