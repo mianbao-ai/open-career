@@ -1,8 +1,93 @@
 import { useEffect, useState } from 'react'
-import { Save, ShieldCheck, Mic, AudioLines, MessagesSquare } from 'lucide-react'
+import { Save, ShieldCheck, Mic, AudioLines, MessagesSquare, Download, CheckCircle2 } from 'lucide-react'
 import { api } from './client'
 
 type Values = Record<string, string | boolean>
+type VoiceModel = {
+  id: string
+  kind: 'stt' | 'tts'
+  name: string
+  language: string
+  size: number
+  status: 'missing' | 'downloading' | 'ready' | 'error'
+  progress: number
+  error: string
+}
+
+function useVoiceModels() {
+  const [models, setModels] = useState<VoiceModel[]>([])
+  const [error, setError] = useState('')
+  const [revision, refresh] = useState(0)
+  useEffect(() => {
+    let stale = false
+    let timer: number
+    async function load() {
+      try {
+        const list = await api<VoiceModel[]>('voice/models')
+        if (stale) return
+        setModels(list)
+        setError('')
+        if (list.some((item) => item.status === 'downloading')) timer = window.setTimeout(load, 1000)
+      } catch {
+        if (!stale) setError('无法获取本机模型状态')
+      }
+    }
+    void load()
+    return () => {
+      stale = true
+      window.clearTimeout(timer)
+    }
+  }, [revision])
+  return { models, error, reload: () => refresh((v) => v + 1) }
+}
+
+function ModelDownload({ model, reload }: { model: VoiceModel; reload: () => void }) {
+  const [starting, setStarting] = useState(false)
+  const [error, setError] = useState('')
+  async function install() {
+    setStarting(true)
+    setError('')
+    try {
+      await api('voice/models/' + encodeURIComponent(model.id) + '/install', {})
+      reload()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setStarting(false)
+    }
+  }
+  const downloading = model.status === 'downloading'
+  const ready = model.status === 'ready'
+  const failure = error || (model.status === 'error' && model.error)
+  return (
+    <div className="oc-local-model">
+      <strong>{model.name}</strong>
+      <p>
+        {model.language} · 约 {Math.round(model.size / 1e6)} MB
+      </p>
+      {ready ? (
+        <strong role="status">
+          <CheckCircle2 size={16} /> 已安装，可离线使用
+        </strong>
+      ) : downloading ? (
+        <>
+          <progress aria-label={model.name + ' 下载进度'} value={model.progress} max={100} />
+          <small>
+            {model.progress >= 100 ? '正在校验和安装…' : '正在下载 ' + Math.floor(model.progress) + '%'}
+          </small>
+        </>
+      ) : (
+        <>
+          {failure && <p role="alert">{failure}</p>}
+          <button className="oc-btn" disabled={starting} onClick={install}>
+            <Download size={16} />
+            {starting ? '正在连接…' : failure ? '重试下载' : '下载模型'}
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
 const labels: Record<string, string> = { base: '服务地址', model: '模型名称', key: 'API 密钥', voice: '音色' }
 const services = [
   {
@@ -31,6 +116,7 @@ const services = [
   },
 ]
 export default function Settings() {
+  const { models, error, reload } = useVoiceModels()
   const [values, set] = useState<Values>({})
   const [initial, reset] = useState<Values>({})
   const [msg, notify] = useState('')
@@ -46,7 +132,7 @@ export default function Settings() {
   }, [])
   function update(k: string, v: string | boolean) {
     notify('')
-    set({ ...values, [k]: v, ...(k.endsWith('base') ? { consent: false } : {}) })
+    set({ ...values, [k]: v, ...(k.endsWith('base') || k.endsWith('_engine') ? { consent: false } : {}) })
   }
   async function save() {
     lock(true)
@@ -54,7 +140,7 @@ export default function Settings() {
       const body: Values = {}
       const clear: string[] = []
       for (const [key, value] of Object.entries(values)) {
-        if (key.endsWith('_set')) continue
+        if (key.endsWith('_set') || key.endsWith('_ready')) continue
         if (key.endsWith('_clear')) {
           if (value) clear.push(key.slice(0, -6))
           continue
@@ -62,56 +148,101 @@ export default function Settings() {
         body[key] = value
       }
       saved(await api<Values>('settings', { ...body, clear }, 'PUT'))
-      notify('模型设置已保存到本机')
+      notify(values.consent ? '模型设置已保存到本机' : '模型设置已保存到本机，AI 尚未启用')
     } catch (e) {
       notify((e as Error).message)
     } finally {
       lock(false)
     }
   }
+  const pending = ['stt', 'tts'].some((kind) => {
+    const id = values[kind + '_engine']
+    return id && id !== 'api' && !models.some((m) => m.id === id && m.status === 'ready')
+  })
   return (
     <section className="oc-wrap">
       <h1>模型设置</h1>
-      <p>每项服务都可以独立配置，支持 OpenAI 兼容接口。地址填到 /v1，本地服务无需鉴权时可留空密钥。</p>
+      <p>识别和合成可混用本机模型与 OpenAI 兼容 API。本机模型首次下载需要联网，安装后可离线使用。</p>
+      {error && (
+        <div className="oc-error" role="alert">
+          {error}{' '}
+          <button className="oc-link" onClick={reload}>
+            重新加载
+          </button>
+        </div>
+      )}
       <div className="oc-grid">
         {services.map(({ p, icon: Icon, name, hint, url, model }) => {
           const stored = Boolean(initial[p + 'key_set']),
             changed = initial[p + 'base'] !== values[p + 'base']
+          const engine = String(values[p + 'engine'] || 'api')
+          const choices = models.filter((m) => m.kind + '_' === p)
+          const local = choices.find((m) => m.id === engine)
           return (
             <article className="oc-box" key={name}>
               <Icon color="#116b58" />
               <h2>{name}</h2>
               <p>{hint}</p>
-              {Object.entries({
-                base: url,
-                model,
-                key: stored && !changed ? '已设置，留空保留' : '请输入密钥',
-                ...(p === 'tts_' ? { voice: 'alloy' } : {}),
-              }).map(([field, placeholder]) => (
-                <label className="oc-control" key={field}>
-                  {labels[field]}
-                  <input
-                    type={field === 'key' ? 'password' : 'text'}
-                    autoComplete="off"
-                    value={String(values[p + field] || '')}
-                    placeholder={placeholder}
-                    onChange={(e) => update(p + field, e.target.value)}
-                  />
+              {p && (
+                <label className="oc-control">
+                  引擎
+                  <select
+                    aria-label={name + '引擎'}
+                    value={engine}
+                    onChange={(e) => update(p + 'engine', e.target.value)}
+                  >
+                    <option value="api">OpenAI 兼容 API</option>
+                    {engine !== 'api' && !local && <option value={engine}>本机 · {engine}</option>}
+                    {choices.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        本机 · {m.name}
+                        {m.language === '仅英语' ? '（仅英语）' : ''}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-              ))}
-              {stored &&
-                (changed ? (
-                  <p>更换地址后请重新填写密钥。</p>
+              )}
+              {engine !== 'api' ? (
+                local ? (
+                  <ModelDownload key={engine} model={local} reload={reload} />
                 ) : (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={!!values[p + 'key_clear']}
-                      onChange={(e) => update(p + 'key_clear', e.target.checked)}
-                    />{' '}
-                    移除已存密钥
-                  </label>
-                ))}
+                  <p>等待本机模型信息…</p>
+                )
+              ) : (
+                <>
+                  {!p && <small>接口地址填到 /v1，无需鉴权时可留空密钥。</small>}
+                  {Object.entries({
+                    base: url,
+                    model,
+                    key: stored && !changed ? '已设置，留空保留' : '请输入密钥',
+                    ...(p === 'tts_' ? { voice: 'alloy' } : {}),
+                  }).map(([field, placeholder]) => (
+                    <label className="oc-control" key={field}>
+                      {labels[field]}
+                      <input
+                        type={field === 'key' ? 'password' : 'text'}
+                        autoComplete="off"
+                        value={String(values[p + field] || '')}
+                        placeholder={placeholder}
+                        onChange={(e) => update(p + field, e.target.value)}
+                      />
+                    </label>
+                  ))}
+                  {stored &&
+                    (changed ? (
+                      <p>更换地址后请重新填写密钥。</p>
+                    ) : (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={!!values[p + 'key_clear']}
+                          onChange={(e) => update(p + 'key_clear', e.target.checked)}
+                        />{' '}
+                        移除已存密钥
+                      </label>
+                    ))}
+                </>
+              )}
             </article>
           )
         })}
@@ -121,8 +252,13 @@ export default function Settings() {
           <ShieldCheck size={20} /> 数据使用
         </h2>
         <p>
-          密钥和求职记录保存在本机。启用后，对话服务可接收所选
-          JD、简历、对话和面试回答，识别服务接收麦克风音频，合成服务接收朗读文本。搜索与手动编辑在本机完成。
+          密钥和求职记录保存在本机。启用后，对话服务可接收所选 JD、简历、对话和面试回答。
+          {values.stt_engine && values.stt_engine !== 'api'
+            ? '麦克风音频只在本机识别。'
+            : '识别接口会接收麦克风音频。'}
+          {values.tts_engine && values.tts_engine !== 'api'
+            ? '朗读文本只在本机合成。'
+            : '合成接口会接收朗读文本。'}
         </p>
         <label>
           <input
@@ -130,14 +266,18 @@ export default function Settings() {
             checked={!!values.consent}
             onChange={(e) => update('consent', e.target.checked)}
           />{' '}
-          我同意将上述数据发送给所配置的服务并启用 AI
+          我同意按上述方式处理数据并启用 AI
         </label>
         <div className="oc-row">
-          <button className="oc-primary" onClick={save} disabled={busy || !Object.keys(initial).length}>
+          <button
+            className="oc-primary"
+            onClick={save}
+            disabled={busy || pending || !Object.keys(initial).length}
+          >
             <Save size={16} />
             保存设置
           </button>
-          <span role="status">{msg}</span>
+          <span role="status">{pending ? '请先安装选中的本机模型，或切换到 API。' : msg}</span>
         </div>
       </article>
     </section>

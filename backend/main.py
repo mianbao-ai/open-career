@@ -15,6 +15,7 @@ from features.resume_agent.api import router as editor
 import interviews
 import jobs
 import providers
+import voice_models
 import workspace
 
 
@@ -24,6 +25,7 @@ async def lifespan(app):
     jobs.init()
     interviews.init()
     yield
+    interviews.close_worker()
     await close_db()
 
 
@@ -61,6 +63,7 @@ for router in (
     jobs.router,
     interviews.router,
     providers.router,
+    voice_models.router,
 ):
     app.include_router(router)
 

@@ -2,9 +2,10 @@ from fastapi import APIRouter, HTTPException
 
 from .room import Command, commit, decide
 from .session import Setup, history, init, load, remove, review, start
+from .local_voice import close_worker
 from .voice import speech, transcribe
 
-__all__ = ["init", "router"]
+__all__ = ["init", "router", "close_worker"]
 router = APIRouter(prefix="/api/interviews", tags=["interviews"])
 router.add_api_route("/speech", speech, methods=["POST"])
 router.add_api_route("/transcribe", transcribe, methods=["POST"])

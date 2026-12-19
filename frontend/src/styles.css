@@ -189,6 +189,26 @@ input[type='checkbox'] {
 .oc-control :focus {
   outline: 2px solid #97ceba;
 }
+.oc-local-model {
+  padding: 16px;
+  border-radius: 10px;
+  background: #f4faf6;
+  overflow-wrap: anywhere;
+}
+.oc-local-model strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+.oc-local-model progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+}
+.oc-local-model [role='alert'] {
+  color: #963918;
+}
 .oc-file {
   padding: 20px;
   border: 1px dashed #97bdaf;

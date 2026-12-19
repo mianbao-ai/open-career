@@ -10,6 +10,8 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+import voice_models
+
 router = APIRouter(prefix="/api")
 FILE = Path("data/providers.json")
 
@@ -21,6 +23,8 @@ class Config(BaseModel):
     base: str = ""
     key: str = ""
     model: str = ""
+    stt_engine: str = "api"
+    tts_engine: str = "api"
     stt_base: str = ""
     stt_model: str = ""
     stt_key: str = ""
@@ -40,7 +44,7 @@ def current():
             field: os.getenv(
                 ("AI_" if field in {"base", "key", "model", "consent"} else "")
                 + field.upper(),
-                "",
+                "api" if field.endswith("_engine") else "",
             )
             for field in Config.model_fields
             if field != "clear" and field != "consent"
@@ -61,11 +65,22 @@ def public_config():
     data = current().model_dump(exclude={"clear"})
     for key in ("key", "stt_key", "tts_key"):
         data[key + "_set"] = bool(data.pop(key))
+    for kind in ("stt", "tts"):
+        engine = data[kind + "_engine"]
+        data[kind + "_ready"] = (
+            bool(data[kind + "_base"] and data[kind + "_model"])
+            if engine == "api"
+            else voice_models.ready(kind, engine)
+        )
     return data
 
 
 @router.put("/settings")
 def save(config: Config):
+    for kind in ("stt", "tts"):
+        engine = getattr(config, kind + "_engine")
+        if engine != "api" and not voice_models.ready(kind, engine):
+            raise HTTPException(422, "请先安装对应的本机语音模型。")
     prev = current()
     for prefix in ("", "stt_", "tts_"):
         name = prefix + "base"

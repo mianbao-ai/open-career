@@ -27,7 +27,24 @@ Open [localhost:8765](http://127.0.0.1:8765). To run in Docker, use `docker comp
 
 ## Models and privacy
 
-Basic search, tracking, manual editing, export and rule-based text practice run without keys. For AI features, open **模型设置** and configure the three OpenAI-compatible endpoints independently. Enter base URLs including the API version. Keys are optional for local servers without authentication.
+Basic search, tracking, manual editing, export and rule-based text practice run without keys. In **模型设置**, choose local speech recognition and synthesis independently or mix either with an OpenAI-compatible API.
+
+### Local speech
+
+Select a model under each speech engine, click **下载模型**, wait for both to show **已安装**, review consent and save. Downloads require GitHub Releases access. Once installed, the models run on CPU without keys or a GPU. Allow a few seconds for the first utterance.
+
+| Interview | Recognition | Synthesis | Total download |
+| --- | --- | --- | --- |
+| Mandarin | SenseVoice Small INT8 | MeloTTS | ~333 MB |
+| English | NVIDIA Parakeet TDT 0.6B v2 INT8 | Piper Lessac INT8 | ~503 MB |
+
+SenseVoice and MeloTTS also support English. Parakeet v2 and Piper Lessac are English only. Select **面试语言** to change the language of questions and follow-ups. Reports are in Chinese. For offline practice, leave chat unconfigured and disable AI questions. When using remote chat, transcripts can be sent for follow-ups and review. A failed local engine never falls back to a speech API.
+
+Models live in `backend/data/voice/` or the Docker data volume. Weights are downloaded separately from the [ASR](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models) and [TTS](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models) releases of sherpa-onnx. Each model has its own terms. See [model sources](docs/architecture.md#语音模型).
+
+### API configuration
+
+Configure the OpenAI-compatible endpoints you need. Enter base URLs including the API version. Keys are optional for local servers without authentication.
 
 | Service | Appended path | Data sent after opt-in |
 | --- | --- | --- |

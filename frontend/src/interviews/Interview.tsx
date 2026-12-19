@@ -34,6 +34,7 @@ type Session = RecordInfo & {
   reviewed?: boolean
   resume: string
   jd: string
+  language?: string
   generator: string
   turns: { index: number; role: string; text: string }[]
 }
@@ -42,6 +43,8 @@ const line = (s: Session) =>
 
 export default function Interview({ job, resumeText, resumeTitle, onBack }: Props) {
   const [records, setRecords] = useState<RecordInfo[]>([])
+  const [language, setLanguage] = useState('zh')
+  const [englishVoice, setEnglishVoice] = useState(false)
   const [count, setCount] = useState(5)
   const [ai, setAi] = useState(false)
   const [current, setCurrent] = useState<Session | null>(null)
@@ -54,6 +57,10 @@ export default function Interview({ job, resumeText, resumeTitle, onBack }: Prop
     void fetch('/api/settings')
       .then((r) => r.json())
       .then((cfg) => {
+        if (cfg.stt_engine === 'parakeet-v2' || cfg.tts_engine === 'piper') {
+          setEnglishVoice(true)
+          setLanguage('en')
+        }
         if (cfg.consent && cfg.base && cfg.model) setAi(true)
       })
       .catch(() => setAi(false))
@@ -66,6 +73,7 @@ export default function Interview({ job, resumeText, resumeTitle, onBack }: Prop
       setCurrent(
         await request('', {
           count,
+          language,
           ai,
           job_id: job.id,
           company: job.company,
@@ -123,6 +131,13 @@ export default function Interview({ job, resumeText, resumeTitle, onBack }: Prop
               </select>
             </label>
             <label>
+              面试语言{' '}
+              <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+                <option value="zh">中文</option>
+                <option value="en">英语</option>
+              </select>
+            </label>
+            <label>
               <input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} /> 使用 AI
               出题、追问和复盘
             </label>
@@ -131,6 +146,9 @@ export default function Interview({ job, resumeText, resumeTitle, onBack }: Prop
             {ai ? '岗位、简历与回答会送至设置中的对话模型。' : '使用本机规则出题和复盘。'}
             开始后可随时开启双向语音或用文字回答。
           </p>
+          {englishVoice && language === 'zh' && (
+            <p>当前有仅支持英语的语音模型。中文语音面试建议使用 SenseVoice 和 MeloTTS。</p>
+          )}
           {(!resumeText.trim() || !job.description.trim()) && <p>请先补充岗位描述和简历内容。</p>}
           <button
             className="iv-main"
@@ -310,8 +328,15 @@ function Practice({ initial, close }: { initial: Session; close: () => void }) {
       activate(true)
       const cfg = await fetch('/api/settings').then((r) => r.json())
       if (voice.current !== audio) return
-      if (!cfg.consent || !cfg.tts_model || !cfg.tts_base || !cfg.stt_model || !cfg.stt_base)
-        throw new Error('请在模型设置中启用 AI，并填写独立的 STT 和 TTS 服务。')
+      if (!cfg.consent) throw new Error('请先在模型设置中确认数据使用并启用 AI。')
+      if (cfg.tts_engine === 'piper' && session.current.language !== 'en')
+        throw new Error('Piper Lessac 仅支持英语，中文面试请切换至 MeloTTS。')
+      if (!cfg.stt_ready || !cfg.tts_ready) {
+        const missing = [!cfg.stt_ready && '语音识别', !cfg.tts_ready && '语音合成']
+          .filter(Boolean)
+          .join('和')
+        throw new Error('请在模型设置中为' + missing + '安装本机模型或配置 API。')
+      }
       await audio.open()
       if (voice.current === audio) await audio.speak(line(session.current))
     } catch (e) {
@@ -332,9 +357,7 @@ function Practice({ initial, close }: { initial: Session; close: () => void }) {
         </b>
       </div>
       {error && <p role="alert">{error}</p>}
-      {s.ai && s.generator === 'local' && (
-        <p role="alert">AI 出题未成功，已用这份 JD 和简历在本机出题。</p>
-      )}
+      {s.ai && s.generator === 'local' && <p role="alert">AI 出题未成功，已用这份 JD 和简历在本机出题。</p>}
       {s.ai && s.fallback && <p role="alert">本轮对话模型未响应，已按本机规则处理。</p>}
       {s.finished ? (
         <>
@@ -370,8 +393,7 @@ function Practice({ initial, close }: { initial: Session; close: () => void }) {
         <section>
           <div className="iv-row">
             <small>
-              第 {s.index + 1} / {s.questions.length} 题 ·{' '}
-              {s.generator === 'ai' ? 'AI 出题' : '本机出题'}
+              第 {s.index + 1} / {s.questions.length} 题 · {s.generator === 'ai' ? 'AI 出题' : '本机出题'}
             </small>
             <progress max={s.questions.length} value={s.index + 1} />
           </div>
@@ -385,7 +407,7 @@ function Practice({ initial, close }: { initial: Session; close: () => void }) {
           <p>
             {live
               ? '说话可打断朗读，停顿约一秒后自动接话。'
-              : '开启语音会将录音发给转写服务，将题目和追问发给朗读服务。'}
+              : '开启后，所选引擎会转写麦克风音频并朗读题目。本机语音模型可离线运行。'}
           </p>
           <div className="iv-row">
             <button onClick={toggle}>

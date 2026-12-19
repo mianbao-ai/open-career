@@ -24,6 +24,8 @@ jobs:
         run: |
           docker compose up -d
           curl --fail --retry 10 --retry-delay 2 --retry-connrefused --retry-all-errors http://127.0.0.1:8765/health
+          curl --fail http://127.0.0.1:8765/api/voice/models
+          docker compose exec -T open-career python -c "import numpy, sherpa_onnx"
           curl --fail http://127.0.0.1:8765/api/jobs/sources
           curl --fail http://127.0.0.1:8765/
       - if: failure()

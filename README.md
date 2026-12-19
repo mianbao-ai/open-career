@@ -36,7 +36,24 @@ cd open-career
 
 ## 模型与本地数据
 
-免登录。无需模型也可以获取和检索岗位、管理投递、按常见中文标题整理简历、手动编辑、导出和文字练习。本机规则只做基础提取和练习统计。需要 AI 功能时，在「模型设置」分别配置兼容 OpenAI 的服务，地址填到 API 根路径，例如 `http://localhost:11434/v1`。模型名和音色填所用服务实际支持的值。无鉴权的本地模型可留空密钥。
+免登录。无需模型也可以获取和检索岗位、管理投递、按常见中文标题整理简历、手动编辑、导出和文字练习。本机规则只做基础提取和练习统计。语音识别与合成可独立选择本机引擎或 OpenAI 兼容 API。
+
+### 本机语音
+
+在「模型设置」分别选择识别和合成引擎，点「下载模型」。两项显示「已安装」后，确认数据使用范围并保存。首次下载需要连接 GitHub Releases。安装后语音推理使用本机 CPU，无需密钥或 GPU。首次朗读和转写需要几秒加载模型。
+
+| 练习语言 | 识别回答 | 朗读问题 | 合计下载量 |
+| --- | --- | --- | --- |
+| 中文 | SenseVoice Small INT8 | MeloTTS | 约 333 MB |
+| 英语 | NVIDIA Parakeet TDT 0.6B v2 INT8 | Piper Lessac INT8 | 约 503 MB |
+
+SenseVoice 和 MeloTTS 也支持英语。Parakeet v2 和 Piper Lessac 仅支持英语。面试准备页可切换中英文出题和追问，复盘使用中文。要离线练习，可留空对话服务并关闭「使用 AI 出题、追问和复盘」。如启用远程对话服务，转写后的回答会用于追问和复盘。本机语音模型出错时不会自动改用语音 API。
+
+模型保存在 `backend/data/voice/`，Docker 使用同一数据卷。模型文件按需下载自 sherpa-onnx 的[识别模型库](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models)和[合成模型库](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models)，适用各自的许可条款。详见[模型来源](docs/architecture.md#语音模型)。
+
+### 兼容 API
+
+在「模型设置」独立填写需要的服务。地址填到 API 根路径，例如 `http://localhost:11434/v1`。模型名和音色填所用服务实际支持的值。无鉴权的本地模型可留空密钥。
 
 | 服务 | 自动追加路径 | 功能和发送内容 |
 | --- | --- | --- |

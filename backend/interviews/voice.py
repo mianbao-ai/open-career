@@ -1,4 +1,4 @@
-"""Separate OpenAI-compatible audio services. Never persist or log microphone data."""
+"""Independent local and OpenAI-compatible speech engines. Never persist or log microphone data."""
 
 import io
 import wave
@@ -8,10 +8,10 @@ from fastapi import HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from providers import settings
+from .local_voice import infer
 
 
-async def audio_request(service, path, **fields):
-    cfg = settings()
+async def audio_request(cfg, service, path, **fields):
     base = cfg.get(service + "_base", "").rstrip("/")
     key = cfg.get(service + "_key", "")
     if not base or not cfg.get(service + "_model"):
@@ -38,20 +38,29 @@ async def transcribe(request: Request):
             raise HTTPException(413, "语音过长，请分段回答。")
     if not data or len(data) % 2:
         raise HTTPException(400, "录音无效")
+    cfg = settings()
+    engine = cfg.get("stt_engine", "api")
+    if engine and engine != "api":
+        return transcript(await infer("stt", engine, bytes(data)))
     wav = io.BytesIO()
     with wave.open(wav, "wb") as out:
         out.setparams((1, 2, 16000, 0, "NONE", "NONE"))
         out.writeframes(data)
     result = await audio_request(
+        cfg,
         "stt",
         "transcriptions",
         files={"file": ("answer.wav", wav.getvalue(), "audio/wav")},
-        data={"model": settings().get("stt_model"), "response_format": "json"},
+        data={"model": cfg.get("stt_model"), "response_format": "json"},
     )
     try:
         text = result.json()["text"].strip()
     except (ValueError, AttributeError, KeyError, TypeError):
         text = ""
+    return transcript(text)
+
+
+def transcript(text):
     if not text:
         raise HTTPException(502, "没有识别到回答，请再说一遍。")
     return {"text": text}
@@ -63,7 +72,15 @@ class Speech(BaseModel):
 
 async def speech(body: Speech):
     cfg = settings()
+    engine = cfg.get("tts_engine", "api")
+    if engine and engine != "api":
+        return Response(
+            content=await infer("tts", engine, body.text),
+            media_type="audio/wav",
+            headers={"Cache-Control": "no-store"},
+        )
     result = await audio_request(
+        cfg,
         "tts",
         "speech",
         json={
