@@ -56,7 +56,7 @@ const mock = createServer(async (req, res) => {
     res.setHeader('Content-Type', 'audio/wav')
     return res.end(wave)
   }
-  const { messages, stream } = JSON.parse(raw)
+  const { messages, stream, tools } = JSON.parse(raw)
   const system = messages[0].content
   const data = messages.at(-1).content
   if (stream) {
@@ -67,11 +67,23 @@ const mock = createServer(async (req, res) => {
       rationale: '对应岗位职责',
       patches: [{ op: 'replace', path: '/selfEvaluation', before: '开发检索模块', after: revised }],
     }
-    for (const content of [
-      '建议突出搜索经验。<res',
-      'ume_proposal>' + JSON.stringify(patch) + '</resume_proposal>',
-    ])
-      res.write('data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\n')
+    const send = (delta) => res.write('data: ' + JSON.stringify({ choices: [{ delta }] }) + '\n\n')
+    if (tools) {
+      const hasRead = messages.at(-1).role === 'tool'
+      if (hasRead) {
+        assert.equal(messages.at(-1).tool_call_id, 'call_read_resume')
+        assert.equal(JSON.parse(data).selfEvaluation, patch.patches[0].before)
+      }
+      const name = hasRead ? 'propose_patches' : 'read_resume'
+      assert.ok(tools.some((tool) => tool.function.name === name))
+      const args = JSON.stringify(hasRead ? patch : { sections: ['selfEvaluation'] })
+      const call = { index: 0, id: 'call_' + name, type: 'function' }
+      send({ tool_calls: [{ ...call, function: { name, arguments: args.slice(0, 8) } }] })
+      send({ tool_calls: [{ index: 0, function: { arguments: args.slice(8) } }] })
+    } else {
+      send({ content: '建议突出搜索经验。<res' })
+      send({ content: 'ume_proposal>' + JSON.stringify(patch) + '</resume_proposal>' })
+    }
     return res.end('data: [DONE]\n\n')
   }
   let content = '复盘完成，建议说明索引优化的基线。'
@@ -195,8 +207,8 @@ try {
         ...Array.from(group.querySelectorAll('a'), (link) => link.hash),
       ])),
       [
-        ['情报收集', '#search', '#radar', '#saved'],
         ['准备', '#library', '#history'],
+        ['情报收集', '#search', '#radar', '#saved'],
         ['进度管理', '#applications'],
       ],
     )
@@ -351,6 +363,7 @@ try {
   await page.getByLabel('用 AI 按').check()
   await click('进入简历编辑器')
   await click('按 JD 改写')
+  await visible('已完成 2 步')
   await visible('采纳所选')
   assert.equal(await current.getAttribute('href'), '#library')
   await page.setViewportSize({ width: 1024, height: 768 })

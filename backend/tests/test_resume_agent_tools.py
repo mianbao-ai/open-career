@@ -3,17 +3,11 @@
 import asyncio
 import json
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-
 from agents.resume.skills.validators import fact_integrity, net_shrink, no_new_numbers
 from agents.runtime import Tool, ToolResult, run_agent
 from features.resumes import service as resume_service
 from features.resumes.tools import check_proposal
-from infrastructure.database import sql
 from integrations.model_providers.providers import ToolsUnsupported
-from main import app
 
 
 def scripted(*turns):
@@ -132,18 +126,6 @@ def test_compression_validators():
     assert any("没有变少" in p for p in check_proposal(DOC, longer, ["experiences"], checks))
 
 
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-    monkeypatch.setattr(sql, "engine", engine)
-    monkeypatch.setattr(sql, "sessions", async_sessionmaker(engine, expire_on_commit=False))
-    monkeypatch.setenv("AI_CONSENT", "false")
-    monkeypatch.setattr(resume_service, "supports_tools", lambda: True)
-    with TestClient(app) as c:
-        yield c
-
-
 def targeted_session(client):
     job = client.post("/api/jobs/import", json={
         "title": "后端工程师", "company": "示例", "description": "要求 Python",
@@ -163,6 +145,7 @@ def sse(response):
 
 
 def test_chat_turn_shows_tool_cards_and_retries_a_rejected_proposal(client, monkeypatch):
+    monkeypatch.setattr(resume_service, "supports_tools", lambda: True)
     base = targeted_session(client)
     skills = client.get(base).json()["resume_document"]["skills"]
     model = scripted(
@@ -190,6 +173,7 @@ def test_chat_turn_shows_tool_cards_and_retries_a_rejected_proposal(client, monk
 
 
 def test_chat_falls_back_to_text_protocol_when_tools_are_refused(client, monkeypatch):
+    monkeypatch.setattr(resume_service, "supports_tools", lambda: True)
     base = targeted_session(client)
 
     async def refuse(messages, tools):

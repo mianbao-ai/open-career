@@ -9,6 +9,10 @@
 
 <p align="center">让它从项目记忆中找出与岗位最相关的经历，帮你在简历和面试中讲清自己的贡献。</p>
 
+<p align="center">
+  <a href="https://github.com/mianbao-ai/open-career/actions/workflows/check.yml"><img src="https://github.com/mianbao-ai/open-career/actions/workflows/check.yml/badge.svg?branch=main" alt="主分支 CI 状态"></a>
+</p>
+
 <p align="center"><strong>简体中文</strong> &nbsp;·&nbsp; <a href="README.en.md" lang="en">English</a></p>
 
 <p align="center">

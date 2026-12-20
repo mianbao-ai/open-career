@@ -6,27 +6,9 @@ import json
 import httpx
 
 from docx import Document
-from fastapi.testclient import TestClient
 from pypdf import PdfReader
-import pytest
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 
-from infrastructure.database import sql
-from main import app
 from integrations.model_providers import providers
-
-
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-    monkeypatch.setattr(sql, "engine", engine)
-    monkeypatch.setattr(
-        sql, "sessions", async_sessionmaker(engine, expire_on_commit=False)
-    )
-    monkeypatch.setenv("AI_CONSENT", "false")
-    with TestClient(app) as c:
-        yield c
 
 
 def test_new_copy_and_export(client):

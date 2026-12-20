@@ -9,6 +9,10 @@
 
 <p align="center">Let it draw on project memory to highlight your most relevant work on your resume and in interviews.</p>
 
+<p align="center">
+  <a href="https://github.com/mianbao-ai/open-career/actions/workflows/check.yml"><img src="https://github.com/mianbao-ai/open-career/actions/workflows/check.yml/badge.svg?branch=main" alt="CI status on main"></a>
+</p>
+
 <p align="center"><a href="README.md" lang="zh-CN">简体中文</a> &nbsp;·&nbsp; <strong>English</strong></p>
 
 <p align="center">
