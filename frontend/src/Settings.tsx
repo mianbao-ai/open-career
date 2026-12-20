@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Save, ShieldCheck, Mic, AudioLines, MessagesSquare, Download, CheckCircle2 } from 'lucide-react'
 import { api } from './client'
+import ModelField from './ModelField'
 
 type Values = Record<string, string | boolean>
 type VoiceModel = {
@@ -88,7 +89,10 @@ function ModelDownload({ model, reload }: { model: VoiceModel; reload: () => voi
     </div>
   )
 }
-const labels: Record<string, string> = { base: '服务地址', model: '模型名称', key: 'API 密钥', voice: '音色' }
+const normalized = (v: string | boolean) =>
+  String(v || '')
+    .trim()
+    .replace(/\/+$/, '')
 const services = [
   {
     p: '',
@@ -132,7 +136,12 @@ export default function Settings() {
   }, [])
   function update(k: string, v: string | boolean) {
     notify('')
-    set({ ...values, [k]: v, ...(k.endsWith('base') || k.endsWith('_engine') ? { consent: false } : {}) })
+    set((prev) => ({
+      ...prev,
+      [k]: v,
+      ...(k.endsWith('base') ? { [k.replace(/base$/, 'key')]: '' } : {}),
+      ...(k.endsWith('base') || k.endsWith('_engine') ? { consent: false } : {}),
+    }))
   }
   async function save() {
     lock(true)
@@ -174,13 +183,14 @@ export default function Settings() {
       <div className="oc-grid">
         {services.map(({ p, icon: Icon, name, hint, url, model }) => {
           const stored = Boolean(initial[p + 'key_set']),
-            changed = initial[p + 'base'] !== values[p + 'base']
+            changed = normalized(initial[p + 'base']) !== normalized(values[p + 'base'])
+          const clear = !!values[p + 'key_clear']
           const engine = String(values[p + 'engine'] || 'api')
           const choices = models.filter((m) => m.kind + '_' === p)
           const local = choices.find((m) => m.id === engine)
           return (
             <article className="oc-box" key={name}>
-              <Icon color="#116b58" />
+              <Icon color="var(--accent)" />
               <h2>{name}</h2>
               <p>{hint}</p>
               {p && (
@@ -211,25 +221,31 @@ export default function Settings() {
               ) : (
                 <>
                   {!p && <small>接口地址填到 /v1，无需鉴权时可留空密钥。</small>}
-                  {Object.entries({
-                    base: url,
-                    model,
-                    key: stored && !changed ? '已设置，留空保留' : '请输入密钥',
-                    ...(p === 'tts_' ? { voice: 'alloy' } : {}),
-                  }).map(([field, placeholder]) => (
-                    <label className="oc-control" key={field}>
-                      {labels[field]}
-                      <input
-                        type={field === 'key' ? 'password' : 'text'}
-                        autoComplete="off"
-                        value={String(values[p + field] || '')}
-                        placeholder={placeholder}
-                        onChange={(e) => update(p + field, e.target.value)}
-                      />
-                    </label>
-                  ))}
+                  <label className="oc-control">
+                    服务地址
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      value={String(values[p + 'base'] || '')}
+                      placeholder={url}
+                      onChange={(e) => update(p + 'base', e.target.value)}
+                    />
+                  </label>
+                  <label className="oc-control">
+                    API 密钥
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      value={clear ? '' : String(values[p + 'key'] || '')}
+                      placeholder={
+                        clear ? '保存时移除密钥' : stored && !changed ? '已设置，留空保留' : '请输入密钥'
+                      }
+                      disabled={clear}
+                      onChange={(e) => update(p + 'key', e.target.value)}
+                    />
+                  </label>
                   {stored &&
-                    (changed ? (
+                    (changed && !clear ? (
                       <p>更换地址后请重新填写密钥。</p>
                     ) : (
                       <label>
@@ -241,6 +257,27 @@ export default function Settings() {
                         移除已存密钥
                       </label>
                     ))}
+                  <ModelField
+                    service={p === '' ? 'chat' : p === 'stt_' ? 'stt' : 'tts'}
+                    base={normalized(values[p + 'base'])}
+                    apiKey={clear ? '' : String(values[p + 'key'] || '').trim()}
+                    useSavedKey={stored && !changed && !clear}
+                    value={String(values[p + 'model'] || '')}
+                    placeholder={model}
+                    onChange={(v) => update(p + 'model', v)}
+                  />
+                  {p === 'tts_' && (
+                    <label className="oc-control">
+                      音色
+                      <input
+                        type="text"
+                        autoComplete="off"
+                        value={String(values.tts_voice || '')}
+                        placeholder="alloy"
+                        onChange={(e) => update('tts_voice', e.target.value)}
+                      />
+                    </label>
+                  )}
                 </>
               )}
             </article>

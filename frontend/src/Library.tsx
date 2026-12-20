@@ -168,7 +168,7 @@ export default function Library({ job, active, edit, select, interview, back, se
         <div className="oc-layout">
           {job && (
             <aside className="oc-box">
-              <BriefcaseBusiness color="#116b58" />
+              <BriefcaseBusiness color="var(--accent)" />
               <h2>{job.title}</h2>
               <p>{[job.company, job.city, job.kind].filter(Boolean).join(' · ')}</p>
               <label className="oc-control">

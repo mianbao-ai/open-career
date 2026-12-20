@@ -2,6 +2,8 @@
 
 from io import BytesIO
 
+import httpx
+
 from docx import Document
 from fastapi.testclient import TestClient
 from pypdf import PdfReader
@@ -99,4 +101,61 @@ def test_settings_consent_and_origin(client):
     assert (
         client.get(endpoint, headers={"Origin": "https://example.org"}).status_code
         == 403
+    )
+
+
+def test_model_discovery_is_scoped_and_read_only(client, monkeypatch):
+    base = "https://models.example/v1"
+    cfg = {
+        "base": base,
+        "key": "chat-secret",
+        "stt_base": base,
+        "stt_key": "speech-secret",
+        "model": "keep",
+    }
+    assert client.put("/api/settings", json=cfg).is_success
+    calls = []
+
+    def serve(request):
+        assert request.method == "GET" and not request.content
+        calls.append((str(request.url), request.headers.get("authorization")))
+        if request.url.host == "invalid.example":
+            return httpx.Response(401, text="server echoed chat-secret")
+        return httpx.Response(
+            200, json={"data": [{"id": "alpha"}, {"id": "alpha"}, {}, {"id": "beta"}]}
+        )
+
+    original = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: original(transport=httpx.MockTransport(serve), **kwargs),
+    )
+    endpoint = "/api/settings/models"
+    body = {"service": "chat", "base": base + "/", "use_saved_key": True}
+    assert client.post(endpoint, json=body).json() == {"models": ["alpha", "beta"]}
+    assert client.post(endpoint, json={**body, "service": "stt"}).is_success
+    assert (
+        client.post(
+            endpoint, json={**body, "base": "https://other.example/v1"}
+        ).status_code
+        == 409
+    )
+    assert client.post(endpoint, json={**body, "key": "new-key"}).is_success
+    assert client.post(endpoint, json={**body, "use_saved_key": False}).is_success
+    assert calls == [
+        (base + "/models", auth)
+        for auth in (
+            "Bearer chat-secret",
+            "Bearer speech-secret",
+            "Bearer new-key",
+            None,
+        )
+    ]
+    invalid = client.post(
+        endpoint, json={"service": "chat", "base": "https://invalid.example/v1"}
+    )
+    assert invalid.status_code == 502 and "chat-secret" not in invalid.text
+    assert (
+        providers.current().key == "chat-secret" and providers.current().model == "keep"
     )

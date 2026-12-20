@@ -28,8 +28,13 @@ const mock = createServer(async (req, res) => {
   const bytes = []
   for await (const chunk of req) bytes.push(chunk)
   const raw = Buffer.concat(bytes)
-  calls.push(req.url)
   res.setHeader('Content-Type', 'application/json')
+  if (req.url.endsWith('/models')) {
+    const route = req.url.split('/')[1]
+    assert.equal(req.headers.authorization, route === 'chat' ? 'Bearer test-chat-key' : undefined)
+    return res.end(JSON.stringify({ data: [{ id: 'other' }, { id: 'mock-' + route }] }))
+  }
+  calls.push(req.url)
   if (req.url === '/stt/audio/transcriptions') {
     assert.ok(raw.includes('RIFF'))
     return res.end(JSON.stringify({ text: '我在实习中优化了倒排索引' }))
@@ -164,9 +169,13 @@ try {
       !document.querySelector('.oc-consent button')?.disabled && document.querySelector('.oc-consent button'),
   )
   for (const [index, route] of ['chat', 'stt', 'tts'].entries()) {
-    const inputs = page.locator('.oc-grid article').nth(index).locator('input')
-    await inputs.nth(0).fill(model + '/' + route)
-    await inputs.nth(1).fill('mock-' + route)
+    const card = page.locator('.oc-grid article').nth(index)
+    await card.getByLabel('服务地址').fill(model + '/' + route)
+    if (route === 'chat') await card.getByLabel('API 密钥').fill('test-chat-key')
+    const field = card.getByLabel('模型名称')
+    await field.fill('mock')
+    await card.getByRole('option', { name: 'mock-' + route, exact: true }).click()
+    assert.equal(await field.inputValue(), 'mock-' + route)
   }
   if (local) {
     await page.getByLabel('语音识别引擎').selectOption(english ? 'parakeet-v2' : 'sensevoice')
@@ -177,6 +186,11 @@ try {
   await page.locator('.oc-consent input').check()
   await click('保存设置')
   await visible('模型设置已保存')
+  await page.reload()
+  await visible('已获取 2 个模型')
+  const chat = page.locator('.oc-grid article').first()
+  assert.equal(await chat.getByLabel('API 密钥').inputValue(), '')
+  assert.equal(await chat.getByLabel('模型名称').inputValue(), 'mock-chat')
   await page.getByText('岗位发现', { exact: true }).first().click()
   await click('导入岗位')
   for (const [k, v] of Object.entries({

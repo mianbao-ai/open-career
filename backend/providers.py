@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 import httpx
@@ -75,6 +76,87 @@ def public_config():
     return data
 
 
+def service_url(value: str) -> str:
+    url = value.strip().rstrip("/")
+    if url:
+        try:
+            parts = urlsplit(url)
+            if (
+                not parts.hostname
+                or parts.scheme not in ("http", "https")
+                or parts.username is not None
+                or parts.query
+                or parts.fragment
+                or "\\" in url
+                or any(c.isspace() or not c.isprintable() for c in url)
+            ):
+                raise ValueError
+            _ = parts.port
+        except ValueError:
+            raise HTTPException(
+                422, "请填写完整的模型服务地址，例如 http://localhost:11434/v1"
+            )
+    return url
+
+
+class Discovery(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid", str_strip_whitespace=True, str_max_length=2000
+    )
+    service: Literal["chat", "stt", "tts"]
+    base: str
+    key: str = ""
+    use_saved_key: bool = False
+
+
+@router.post("/settings/models")
+async def discover(body: Discovery):
+    base = service_url(body.base)
+    if not base:
+        raise HTTPException(422, "请先填写服务地址。")
+    key = body.key
+    if not key and body.use_saved_key:
+        prefix = "" if body.service == "chat" else body.service + "_"
+        saved = current()
+        if base != service_url(getattr(saved, prefix + "base")):
+            raise HTTPException(409, "服务地址已变更，请重新填写密钥。")
+        key = getattr(saved, prefix + "key")
+    headers = {"Authorization": "Bearer " + key} if key else {}
+    try:
+        async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
+            async with client.stream("GET", base + "/models", headers=headers) as res:
+                if res.status_code in (401, 403):
+                    raise HTTPException(502, "请检查 API 密钥和模型列表访问权限。")
+                if res.status_code in (404, 405):
+                    raise HTTPException(502, "服务不支持列出模型，请手动填写。")
+                res.raise_for_status()
+                raw = bytearray()
+                async for chunk in res.aiter_bytes():
+                    if len(raw) + len(chunk) > 4_000_000:
+                        raise ValueError
+                    raw.extend(chunk)
+        data = json.loads(raw)
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, "无法获取模型，请检查服务地址或手动填写。") from exc
+    except (ValueError, RecursionError) as exc:
+        raise HTTPException(502, "模型列表格式异常，请手动填写。") from exc
+    if isinstance(data, dict):
+        data = data.get("data", data.get("models"))
+    if not isinstance(data, list):
+        raise HTTPException(502, "未找到模型列表，请手动填写。")
+    ids = {}
+    for item in data:
+        value = (item.get("id") or item.get("name")) if isinstance(item, dict) else item
+        if (
+            isinstance(value, str)
+            and value.strip()
+            and len(value) <= 2000
+            and value.isprintable()
+        ):
+            ids[value.strip()] = None
+    return {"models": list(ids)}
+
+
 @router.put("/settings")
 def save(config: Config):
     for kind in ("stt", "tts"):
@@ -84,25 +166,7 @@ def save(config: Config):
     prev = current()
     for prefix in ("", "stt_", "tts_"):
         name = prefix + "base"
-        url = getattr(config, name).rstrip("/")
-        if url:
-            try:
-                parts = urlsplit(url)
-                if (
-                    not parts.hostname
-                    or parts.scheme not in ("http", "https")
-                    or parts.username
-                    or parts.query
-                    or parts.fragment
-                    or "\\" in url
-                    or any(c.isspace() for c in url)
-                ):
-                    raise ValueError
-                _ = parts.port
-            except ValueError:
-                raise HTTPException(
-                    422, "请填写完整的模型服务地址，例如 http://localhost:11434/v1"
-                )
+        url = service_url(getattr(config, name))
         setattr(config, name, url)
         key = prefix + "key"
         if key in config.clear:

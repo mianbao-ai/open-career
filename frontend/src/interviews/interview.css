@@ -2,7 +2,7 @@
   width: min(850px, 96%);
   margin: 0 auto;
   padding: 24px 8px 60px;
-  color: #19342e;
+  color: var(--ink);
   overflow-wrap: anywhere;
   font-size: 15px;
   line-height: 1.65;
@@ -11,9 +11,9 @@
   margin: 18px 0;
   padding: clamp(16px, 3.5vw, 34px);
   background: white;
-  border: 1px solid #dfe7e3;
+  border: 1px solid var(--line);
   border-radius: 18px;
-  box-shadow: 0 4px 12px #10392805;
+  box-shadow: 0 4px 12px #30281805;
 }
 .oc-interview h2 {
   font-size: clamp(20px, 2.6vw, 25px);
@@ -25,7 +25,7 @@
   margin: 30px 0 10px;
 }
 .oc-interview p {
-  color: #566b64;
+  color: var(--muted);
   font-size: 14px;
   white-space: pre-wrap;
   line-height: 1.8;
@@ -39,11 +39,11 @@
 }
 .oc-interview small {
   font-size: 13px;
-  color: #116b58;
+  color: var(--accent);
   font-weight: 600;
 }
 .oc-interview summary {
-  color: #116b58;
+  color: var(--accent);
   cursor: pointer;
   font-size: 14px;
 }
@@ -51,18 +51,18 @@
   margin: 14px 0;
   padding: 12px 16px;
   border-radius: 10px;
-  background: #eef5f2;
+  background: var(--accent-soft);
 }
 .oc-interview progress {
   height: 10px;
-  accent-color: #116b58;
+  accent-color: var(--accent);
 }
 .oc-interview button,
 .oc-interview select {
   border-radius: 10px;
-  border: 1px solid #d7e2dd;
+  border: 1px solid var(--line);
   padding: 9px 14px;
-  color: #24433a;
+  color: var(--ink);
   background: white;
   display: inline-flex;
   gap: 7px;
@@ -72,16 +72,16 @@
   cursor: pointer;
 }
 .oc-interview button:hover {
-  border-color: #116b58;
-  color: #116b58;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .oc-interview button.iv-main {
   color: white;
-  background: #116b58;
-  border-color: #116b58;
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .oc-interview button.iv-main:hover {
-  background: #085447;
+  background: var(--accent-dark);
 }
 .oc-interview button:disabled {
   opacity: 0.55;
@@ -115,16 +115,16 @@
   margin: 20px 0;
   padding: 14px;
   resize: vertical;
-  border: 1px solid #d7e2dd;
+  border: 1px solid var(--line);
   border-radius: 12px;
   width: 100%;
   min-height: 130px;
   color: inherit;
-  background: #fbfcfc;
+  background: var(--surface);
   font: inherit;
 }
 .oc-interview textarea:focus {
-  outline: 2px solid #116b58;
+  outline: 2px solid var(--accent);
 }
 .oc-interview label {
   display: inline-flex;
@@ -133,5 +133,5 @@
   font-size: 14px;
 }
 .oc-interview input {
-  accent-color: #116b58;
+  accent-color: var(--accent);
 }

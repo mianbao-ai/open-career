@@ -44,6 +44,8 @@ Models live in `backend/data/voice/` or the Docker data volume. Weights are down
 
 ### API configuration
 
+After you enter a URL and API key, the app requests `GET /models` for that service. Search the list or refresh it without sending resume or interview data. Saved keys are reused only for the same service and base URL. For a remote endpoint without authentication, click **获取模型**. If listing is unavailable, type the model ID manually.
+
 Configure the OpenAI-compatible endpoints you need. Enter base URLs including the API version. Keys are optional for local servers without authentication.
 
 | Service | Appended path | Data sent after opt-in |

@@ -5,9 +5,17 @@
     'Microsoft YaHei',
     system-ui,
     sans-serif;
-  color: #19342c;
-  background: #f6f8f7;
-  --accent: #116b58;
+  color: var(--ink);
+  background: var(--panel);
+  --panel: #f4f3ee;
+  --line: #e5e3dc;
+  --ink: #191919;
+  --muted: #5c5c5c;
+  --accent: #c15f3c;
+  --accent-dark: #a84f30;
+  --accent-soft: #f9efe7;
+  --accent-border: #e6b69e;
+  --surface: #fcfaf7;
 }
 * {
   box-sizing: border-box;
@@ -52,7 +60,7 @@ input[type='checkbox'] {
 .oc-nav {
   height: 64px;
   background: white;
-  border-bottom: 1px solid #dde5e0;
+  border-bottom: 1px solid var(--line);
   justify-content: space-between;
   padding: 0 4%;
   gap: 26px;
@@ -69,7 +77,8 @@ input[type='checkbox'] {
   letter-spacing: -0.7px;
 }
 .oc-logo img {
-  background: #d7f0df;
+  background: white;
+  border: 1px solid #e7e2d8;
   border-radius: 10px;
   padding: 2px;
 }
@@ -85,15 +94,15 @@ input[type='checkbox'] {
   border-radius: 9px;
   padding: 10px 14px;
   background: transparent;
-  color: #52655e;
+  color: var(--muted);
   font-weight: 550;
   font-size: 14px;
 }
 .oc-nav nav a[aria-current],
 .oc-nav nav a:hover,
 .oc-btn:hover {
-  color: #116b58;
-  background: #eaf6ef;
+  color: var(--accent-dark);
+  background: var(--accent-soft);
 }
 .oc-wrap {
   width: min(1120px, 94%);
@@ -111,7 +120,7 @@ input[type='checkbox'] {
 .oc-wrap p,
 .oc-wrap small {
   margin: 4px 0 15px;
-  color: #687971;
+  color: var(--muted);
   line-height: 1.7;
 }
 .oc-wrap small {
@@ -137,7 +146,7 @@ input[type='checkbox'] {
 .oc-box {
   padding: 24px;
   background: white;
-  border: 1px solid #dee7e1;
+  border: 1px solid var(--line);
   border-radius: 16px;
   margin: 12px 0;
   min-width: 0;
@@ -154,7 +163,7 @@ input[type='checkbox'] {
   gap: 14px;
   padding: 15px 4px;
   flex-wrap: wrap;
-  border-bottom: 1px solid #e6ece7;
+  border-bottom: 1px solid var(--line);
 }
 .oc-draft:last-child {
   border: none;
@@ -178,7 +187,7 @@ input[type='checkbox'] {
   resize: vertical;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #d5dfda;
+  border: 1px solid var(--line);
   background: white;
   border-radius: 8px;
   margin-top: 6px;
@@ -187,12 +196,12 @@ input[type='checkbox'] {
   line-height: 1.65;
 }
 .oc-control :focus {
-  outline: 2px solid #97ceba;
+  outline: 2px solid var(--accent-border);
 }
 .oc-local-model {
   padding: 16px;
   border-radius: 10px;
-  background: #f4faf6;
+  background: var(--surface);
   overflow-wrap: anywhere;
 }
 .oc-local-model strong {
@@ -211,9 +220,9 @@ input[type='checkbox'] {
 }
 .oc-file {
   padding: 20px;
-  border: 1px dashed #97bdaf;
+  border: 1px dashed var(--accent-border);
   color: var(--accent);
-  background: #f4faf6;
+  background: var(--surface);
   justify-content: center;
   border-radius: 10px;
   position: relative;
@@ -226,7 +235,7 @@ input[type='checkbox'] {
   cursor: pointer;
 }
 .oc-btn {
-  border: 1px solid #dce5e0;
+  border: 1px solid var(--line);
   background: white;
 }
 .oc-primary {
@@ -234,7 +243,7 @@ input[type='checkbox'] {
   color: white;
 }
 .oc-primary:hover {
-  background: #095342;
+  background: var(--accent-dark);
 }
 .oc-link {
   display: inline-flex;
@@ -285,4 +294,72 @@ input[type='checkbox'] {
   .oc-btn {
     padding: 9px 10px;
   }
+}
+
+.oc-model-title,
+.oc-combo li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.oc-model-title button {
+  font-size: 12px;
+  color: var(--accent-dark);
+  padding: 0;
+  gap: 5px;
+}
+.oc-model small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+}
+.oc-combo {
+  position: relative;
+}
+.oc-combo input {
+  padding-right: 36px;
+}
+.oc-combo button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+}
+.oc-combo ul {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  width: 100%;
+  margin: 5px 0;
+  padding: 5px;
+  max-height: min(270px, 40vh);
+  overflow: auto;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px #3224131a;
+}
+.oc-combo li {
+  font-weight: 450;
+  padding: 8px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.oc-combo li svg {
+  flex-shrink: 0;
+}
+.oc-combo li[aria-selected='true'] {
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+.oc-combo li:is(:hover, .active) {
+  background: var(--accent-soft);
 }
