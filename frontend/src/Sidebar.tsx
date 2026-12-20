@@ -8,18 +8,18 @@ const preference = 'open-career-sidebar-collapsed'
 const narrow = window.matchMedia('(max-width: 1023px)')
 const stages = [
   {
+    label: '准备',
+    links: [
+      ['library', '我的简历', FileUser],
+      ['history', '快速面试', Headphones],
+    ],
+  },
+  {
     label: '情报收集',
     links: [
       ['search', '岗位发现', Search],
       ['radar', '岗位雷达', Radar],
       ['saved', '我的收藏', Bookmark],
-    ],
-  },
-  {
-    label: '准备',
-    links: [
-      ['library', '我的简历', FileUser],
-      ['history', '快速面试', Headphones],
     ],
   },
   { label: '进度管理', links: [['applications', '投递管理', BriefcaseBusiness]] },

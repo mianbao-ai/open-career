@@ -1,6 +1,7 @@
 """Integration tests never use an existing career database or model key."""
 
 from io import BytesIO
+import json
 
 import httpx
 
@@ -112,6 +113,35 @@ def test_settings_consent_and_origin(client):
         client.get(endpoint, headers={"Origin": "https://example.org"}).status_code
         == 403
     )
+
+
+def test_model_probe_sends_one_tiny_chat(client, monkeypatch):
+    base = "https://models.example/v1"
+    assert client.put("/api/settings", json={"base": base, "key": "chat-secret"}).is_success
+    calls = []
+
+    def serve(request):
+        body = json.loads(request.content)
+        calls.append((str(request.url), request.headers.get("authorization"), body))
+        if body["model"] == "missing":
+            return httpx.Response(404)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "p"}}]})
+
+    original = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: original(transport=httpx.MockTransport(serve), **kwargs),
+    )
+    endpoint = "/api/settings/test"
+    body = {"base": base, "model": "alpha", "use_saved_key": True}
+    assert client.post(endpoint, json=body).json() == {"ok": True}
+    assert client.post(endpoint, json={**body, "model": "missing"}).status_code == 502
+    moved = {**body, "base": "https://other.example/v1"}
+    assert client.post(endpoint, json=moved).status_code == 409
+    assert client.post(endpoint, json={**body, "model": ""}).status_code == 422
+    assert calls[0][:2] == (base + "/chat/completions", "Bearer chat-secret")
+    assert calls[0][2]["max_tokens"] == 1 and len(calls) == 2
 
 
 def test_model_discovery_is_scoped_and_read_only(client, monkeypatch):

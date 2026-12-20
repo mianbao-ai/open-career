@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Save, ShieldCheck, Mic, AudioLines, MessagesSquare, Download, CheckCircle2 } from 'lucide-react'
+import { Compass, Save, ShieldCheck, Mic, AudioLines, MessagesSquare, Download, CheckCircle2 } from 'lucide-react'
 import { api } from './client'
 import ModelField from './ModelField'
 
@@ -119,7 +119,7 @@ const services = [
     model: 'tts-1',
   },
 ]
-export default function Settings() {
+export default function Settings({ onTour }: { onTour: () => void }) {
   const { models, error, reload } = useVoiceModels()
   const [values, set] = useState<Values>({})
   const [initial, reset] = useState<Values>({})
@@ -317,6 +317,10 @@ export default function Settings() {
           <span role="status">{pending ? '请先安装选中的本机模型，或切换到 API。' : msg}</span>
         </div>
       </article>
+      <button className="oc-link oc-tour-again" onClick={onTour}>
+        <Compass size={15} />
+        重新查看使用指引
+      </button>
     </section>
   )
 }

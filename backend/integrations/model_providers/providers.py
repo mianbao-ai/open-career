@@ -157,6 +157,53 @@ async def discover(body: Discovery):
     return {"models": list(ids)}
 
 
+class Probe(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid", str_strip_whitespace=True, str_max_length=2000
+    )
+    base: str
+    key: str = ""
+    model: str
+    use_saved_key: bool = False
+
+
+@router.post("/settings/test")
+async def probe(body: Probe):
+    """Send one tiny chat request so first-run setup knows the model answers."""
+    base = service_url(body.base)
+    if not base or not body.model:
+        raise HTTPException(422, "请填写服务地址和模型名称。")
+    key = body.key
+    if not key and body.use_saved_key:
+        saved = current()
+        if base != service_url(saved.base):
+            raise HTTPException(409, "服务地址已变更，请重新填写密钥。")
+        key = saved.key
+    headers = {"Authorization": "Bearer " + key} if key else {}
+    payload = {
+        "model": body.model,
+        "messages": [{"role": "user", "content": "ping"}],
+        "max_tokens": 1,
+        "stream": False,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
+            res = await client.post(
+                base + "/chat/completions", json=payload, headers=headers
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, "连接不上模型服务，请检查服务地址。") from exc
+    if res.status_code in (401, 403):
+        raise HTTPException(502, "API 密钥无效或没有权限。")
+    if res.status_code == 404:
+        raise HTTPException(502, "找不到这个模型或接口，请检查地址是否以 /v1 结尾。")
+    if res.status_code != 200:
+        raise HTTPException(
+            502, f"模型服务返回 HTTP {res.status_code}，请检查模型名称。"
+        )
+    return {"ok": True}
+
+
 @router.put("/settings")
 def save(config: Config):
     for kind in ("stt", "tts"):

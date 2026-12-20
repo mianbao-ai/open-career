@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { X } from 'lucide-react'
+import { ArrowRight, X } from 'lucide-react'
 import { snapshot, type Snapshot } from './client'
+import Start from './onboarding/Start'
+import Tour from './onboarding/Tour'
+import { loadSetup, skipKey, tourKey, type Setup } from './onboarding/setup'
 import Jobs from './jobs/Jobs'
 import RadarPage from './radar/Radar'
 import Library from './Library'
@@ -23,7 +26,34 @@ export default function App() {
   const [active, set] = useState<Snapshot | null>(null)
   const [target, choose] = useState<Job | null>(null)
   const [error, notify] = useState('')
+  const [setup, setSetup] = useState<Setup | null>(null)
+  const [touring, tour] = useState(false)
   const [view, id] = page.split('/')
+  const ready = !!setup && setup.model && setup.resume
+  async function refresh() {
+    try {
+      setSetup(await loadSetup())
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+  useEffect(() => {
+    loadSetup()
+      .then((current) => {
+        setSetup(current)
+        const landing = !location.hash || route() === 'search'
+        if (!(current.model && current.resume) && landing && !localStorage.getItem(skipKey)) location.replace('#start')
+      })
+      .catch((e) => notify((e as Error).message))
+  }, [])
+  useEffect(() => {
+    if (setup && !ready && view !== 'start') void refresh()
+    if (view === 'edit' && localStorage.getItem(tourKey) === 'pending') tour(true)
+  }, [page])
+  function endTour() {
+    localStorage.setItem(tourKey, 'done')
+    tour(false)
+  }
   useEffect(() => {
     function navigate() {
       notify('')
@@ -77,7 +107,21 @@ export default function App() {
         />
       )
     }
-    if (view === 'settings') return <Settings />
+    if (view === 'start') {
+      if (!setup) return <p className="oc-wrap">正在载入…</p>
+      return (
+        <Start
+          setup={setup}
+          refresh={refresh}
+          edit={(sid) => go('edit/' + sid)}
+          skip={() => {
+            localStorage.setItem(skipKey, 'true')
+            go('search')
+          }}
+        />
+      )
+    }
+    if (view === 'settings') return <Settings onTour={() => tour(true)} />
     if (view === 'library' || (view === 'prepare' && target))
       return (
         <Library
@@ -105,6 +149,17 @@ export default function App() {
     <div className="oc-shell">
       <Sidebar tab={tab} />
       <main className="oc-content">
+        {setup && !ready && !['start', 'edit', 'settings', 'practice'].includes(view) && (
+          <div className="oc-next" role="status">
+            {setup.model
+              ? '下一步：准备你的第一份简历，岗位匹配和模拟面试都会用到它。'
+              : '下一步：连接一个 AI 模型，简历生成和模拟面试都需要它。'}
+            <a href="#start">
+              {setup.model ? '准备简历' : '去连接'}
+              <ArrowRight size={14} />
+            </a>
+          </div>
+        )}
         {error && (
           <div className="oc-error" role="alert">
             {error}
@@ -115,6 +170,7 @@ export default function App() {
         )}
         <Suspense fallback={<p className="oc-wrap">正在载入…</p>}>{content()}</Suspense>
       </main>
+      {touring && <Tour onClose={endTour} />}
     </div>
   )
 }
