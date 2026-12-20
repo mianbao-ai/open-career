@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Compass, FileUp, MessagesSquare, Sparkles } f
 import { api } from '../client'
 import ModelField from '../ModelField'
 import { modelReady, tourKey, type Settings, type Setup } from './setup'
+import ImportProgress, { findSections, type Progress } from './ImportProgress'
 import './onboarding.css'
 
 type Props = {
@@ -25,6 +26,7 @@ export default function Start({ setup, refresh, edit, skip }: Props) {
   const [consent, agree] = useState(false)
   const [editing, setEditing] = useState(false)
   const [busy, lock] = useState('')
+  const [progress, track] = useState<Progress | null>(null)
   const [err, fail] = useState('')
 
   useEffect(() => {
@@ -97,23 +99,28 @@ export default function Start({ setup, refresh, edit, skip }: Props) {
   async function upload(file: File) {
     fail('')
     lock('正在读取简历…')
+    track({ stage: 0, startedAt: Date.now() })
     try {
       const data = new FormData()
       data.append('file', file)
       const { text } = await api<{ text: string }>('workspace/extract', data)
       if (!text.trim()) throw new Error('没有从文件里读到文字，可以换一个文件，或者选择和 AI 一起写。')
       const title = file.name.replace(/\.[^.]+$/, '')
+      const found = { chars: text.trim().length, sections: findSections(text) }
       lock('AI 正在整理你的经历…')
+      track({ stage: 1, ...found, startedAt: Date.now() })
       try {
         await create(text, true, title)
       } catch {
         lock('正在创建…')
+        track({ stage: 1, ...found, fallback: true, startedAt: Date.now() })
         await create(text, false, title)
       }
     } catch (e) {
       fail((e as Error).message)
     } finally {
       lock('')
+      track(null)
     }
   }
 
@@ -246,7 +253,8 @@ export default function Start({ setup, refresh, edit, skip }: Props) {
               </button>
             </div>
           )}
-          {connected && busy && (
+          {connected && progress && <ImportProgress progress={progress} />}
+          {connected && busy && !progress && (
             <p role="status" className="oc-start-status">
               {busy}
             </p>
