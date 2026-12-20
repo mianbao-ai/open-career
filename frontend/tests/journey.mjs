@@ -186,7 +186,33 @@ try {
   })
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
   const visible = (text) => page.getByText(text, { exact: false }).first().waitFor()
+  const current = page.locator('nav [aria-current="page"]')
+  const stages = page.getByRole('navigation').getByRole('group')
+  const checkStages = async () => {
+    assert.deepEqual(
+      await stages.evaluateAll((groups) => groups.map((group) => [
+        group.getAttribute('aria-label'),
+        ...Array.from(group.querySelectorAll('a'), (link) => link.hash),
+      ])),
+      [
+        ['情报收集', '#search', '#saved'],
+        ['准备', '#library', '#history'],
+        ['进度管理', '#applications'],
+      ],
+    )
+  }
+  const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.goto(url + '/#settings')
+  assert.equal(await current.getAttribute('href'), '#settings')
+  await checkStages()
+  const workspace = page.locator('.oc-content')
+  const initialWidth = (await workspace.boundingBox()).width
+  await click('折叠侧边栏')
+  await page.reload()
+  await page.getByRole('button', { name: '展开侧边栏' }).waitFor()
+  await checkStages()
+  assert.ok((await workspace.boundingBox()).width > initialWidth)
+  await click('展开侧边栏')
   await page.waitForFunction(
     () =>
       !document.querySelector('.oc-consent button')?.disabled && document.querySelector('.oc-consent button'),
@@ -214,7 +240,7 @@ try {
   const chat = page.locator('.oc-grid article').first()
   assert.equal(await chat.getByLabel('API 密钥').inputValue(), '')
   assert.equal(await chat.getByLabel('模型名称').inputValue(), 'mock-chat')
-  await page.getByText('岗位发现', { exact: true }).first().click()
+  await page.getByRole('link', { name: '岗位发现' }).click()
   await click('导入岗位')
   for (const [k, v] of Object.entries({
     company: '示例科技',
@@ -224,8 +250,13 @@ try {
   }))
     await page.locator('dialog [name="' + k + '"]').fill(v)
   await click('保存岗位')
+  await page.locator('.jr-item').first().waitFor()
   await page.getByLabel('搜索岗位').fill('Python')
   await visible('1 个岗位')
+  await click('折叠侧边栏')
+  assert.equal(await page.getByLabel('搜索岗位').inputValue(), 'Python')
+  await shot('collapsed')
+  await click('展开侧边栏')
   await shot('jobs')
   await click('定制简历')
   await page.locator('input[type=file]').setInputFiles({
@@ -237,6 +268,11 @@ try {
   await click('进入简历编辑器')
   await click('按 JD 改写')
   await visible('采纳所选')
+  assert.equal(await current.getAttribute('href'), '#library')
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await fits()
+  await shot('resume-small')
+  await page.setViewportSize({ width: 1440, height: 940 })
   await shot('resume')
   await click('采纳所选 1 项')
   await page.waitForFunction(() => !document.body.innerText.includes('采纳所选'))
@@ -250,6 +286,7 @@ try {
   }
   await click('模拟面试')
   await page.getByText('核对岗位要求和简历').click()
+  assert.equal(await current.getAttribute('href'), '#history')
   await visible(revised)
   await page.getByLabel('面试题数').selectOption('3')
   await page.getByLabel('使用 AI 出题').check()
@@ -272,6 +309,7 @@ try {
   }
   await click('开始语音面试')
   await visible(english ? 'Welcome to the interview' : '欢迎参加今天的面试')
+  assert.equal(await page.getByRole('navigation').isVisible(), false)
   await visible(questions[0])
   await visible(followup)
   assert.equal(await page.evaluate(() => window.interrupted), true)
@@ -334,6 +372,7 @@ try {
     })
     await click('开始语音面试')
     await visible('请允许访问麦克风')
+    assert.equal(await page.getByRole('button', { name: '打开导航' }).isVisible(), false)
     await page.getByLabel('文字回答').waitFor()
     await click('关闭对话记录')
     await page.evaluate(() => {
@@ -386,9 +425,20 @@ try {
     await visible('复盘完成')
     await visible('我使用合成数据做性能回归')
   }
+  const drawer = page.getByRole('dialog', { name: '导航菜单' })
+  await click('打开导航')
+  await drawer.waitFor()
+  await checkStages()
+  await shot('drawer')
+  await page.keyboard.press('Escape')
+  await drawer.waitFor({ state: 'hidden' })
+  await click('打开导航')
   await page.getByRole('link', { name: '岗位发现' }).click()
+  await drawer.waitFor({ state: 'hidden' })
   await visible('1 个岗位')
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await fits()
+  await page.locator('.jr-item').first().click()
+  await click('返回列表')
   assert.deepEqual(errors, [])
   console.log('Journey passed', calls)
 } catch (e) {

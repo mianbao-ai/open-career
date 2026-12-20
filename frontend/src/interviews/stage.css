@@ -1,8 +1,11 @@
 body:has(.iv-stage) {
   overflow: hidden;
 }
-body:has(.iv-stage) .oc-nav {
+body:has(.iv-stage) :is(.oc-rail, .oc-topbar) {
   display: none;
+}
+body:has(.iv-stage) .oc-shell {
+  display: block;
 }
 
 .iv-stage {

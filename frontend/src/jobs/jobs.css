@@ -2,8 +2,8 @@
   color: var(--ink);
   width: min(1260px, 100%);
   margin: 0 auto;
-  min-height: calc(100dvh - 64px);
-  padding: 30px clamp(18px, 3.5vw, 48px) 22px;
+  min-height: var(--oc-viewport);
+  padding: 30px clamp(18px, 3cqi, 40px) 22px;
   font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -21,7 +21,6 @@
 }
 .jr h1 {
   font-size: 25px;
-  letter-spacing: -0.025em;
 }
 .jr h2 {
   font-size: 20px;
@@ -185,8 +184,20 @@
 .jr-grid {
   display: grid;
   grid-template-columns: minmax(310px, 38%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 18px;
-  align-items: start;
+  flex: 1;
+  min-height: 420px;
+}
+@media (min-width: 801px) {
+  .jr:has(> .jr-grid) {
+    display: flex;
+    flex-direction: column;
+    height: var(--oc-viewport);
+  }
+  .jr > :not(.jr-grid) {
+    flex-shrink: 0;
+  }
 }
 .jr-pane,
 .jr-blank {
@@ -195,7 +206,6 @@
   border-radius: 14px;
 }
 .jr-pane {
-  height: max(450px, calc(100dvh - 275px));
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -262,7 +272,7 @@
   font-size: 12px;
 }
 .jr-detail {
-  padding: clamp(22px, 2.8vw, 38px);
+  padding: clamp(22px, 2.8cqi, 38px);
 }
 .jr-detail h2 {
   font-size: 23px;

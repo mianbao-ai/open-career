@@ -41,10 +41,47 @@ button:disabled {
 input[type='checkbox'] {
   accent-color: var(--accent);
 }
-.oc-nav,
+.oc-shell {
+  --oc-viewport: 100dvh;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.oc-content {
+  container: workspace / inline-size;
+  min-width: 0;
+}
+.oc-rail {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  width: 216px;
+  height: 100dvh;
+  border-right: 1px solid var(--line);
+  background: white;
+}
+.oc-rail:has([data-compact='true']) {
+  width: 68px;
+}
+.oc-sidebar,
+.oc-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.oc-sidebar {
+  height: 100%;
+  padding: 20px 12px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.oc-sidebar nav {
+  flex: 1;
+}
+.oc-sidebar-head,
+.oc-topbar,
 .oc-logo,
-.oc-nav nav,
-.oc-nav nav a,
+.oc-sidebar nav a,
 .oc-heading,
 .oc-row,
 .oc-btn,
@@ -57,36 +94,131 @@ input[type='checkbox'] {
   align-items: center;
   gap: 8px;
 }
-.oc-nav {
-  height: 64px;
-  background: white;
-  border-bottom: 1px solid var(--line);
+.oc-sidebar-head {
   justify-content: space-between;
-  padding: 0 4%;
-  gap: 26px;
-  white-space: nowrap;
+  padding-left: 7px;
 }
 .oc-logo,
-.oc-nav nav a {
+.oc-sidebar nav a {
   text-decoration: none;
   color: inherit;
+  white-space: nowrap;
 }
 .oc-logo {
-  font-size: 20px;
-  font-weight: 760;
-  letter-spacing: -0.7px;
+  color: #000;
+  font: 650 17px/1.2 -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif;
+  letter-spacing: 0;
 }
-.oc-logo img {
+.oc-sidebar svg,
+.oc-topbar svg {
+  stroke-width: 1.75;
+}
+.oc-nav-toggle {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+.oc-nav-group {
+  display: grid;
+  gap: 4px;
+}
+.oc-nav-group span {
+  margin: 0 12px 4px;
+  color: #6e6e73;
+  font-size: 12px;
+  font-weight: 550;
+}
+.oc-nav-group:has([aria-current='page']) > span {
+  color: var(--accent-dark);
+}
+.oc-sidebar nav a {
+  height: 42px;
+  padding-inline: 12px;
+  gap: 12px;
+  border-radius: 7px;
+  color: #424245;
+  font-weight: 500;
+}
+.oc-nav-toggle:hover,
+.oc-sidebar nav a:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+.oc-sidebar nav a[aria-current] {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-weight: 650;
+}
+.oc-sidebar :focus-visible,
+.oc-topbar :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.oc-nav-footer {
+  display: grid;
+  gap: 4px;
+  margin-top: auto;
+}
+.oc-nav-footer .oc-pro {
+  color: #1d1d1f;
+  font-weight: 600;
+}
+.oc-pro .lucide-arrow-up-right {
+  margin-left: auto;
+  color: #6e6e73;
+}
+.oc-sidebar[data-compact='true'] .oc-sidebar-head {
+  flex-direction: column;
+  padding: 0;
+}
+.oc-sidebar[data-compact='true'] nav a {
+  justify-content: center;
+  padding: 0;
+}
+.oc-sidebar[data-compact='true'] .oc-nav-group + .oc-nav-group {
+  padding-top: 14px;
+  margin-top: -12px;
+  border-top: 1px solid var(--line);
+}
+.oc-shell:has(> .oc-topbar) {
+  --oc-topbar: 56px;
+  --oc-viewport: calc(100dvh - var(--oc-topbar));
+  display: block;
+}
+.oc-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: var(--oc-topbar);
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
   background: white;
-  border: 1px solid #e7e2d8;
-  border-radius: 10px;
-  padding: 2px;
 }
-.oc-nav nav {
-  overflow: auto;
-  scrollbar-width: none;
+.oc-topbar button,
+.oc-drawer button {
+  width: 40px;
+  height: 40px;
 }
-.oc-nav nav a,
+.oc-drawer {
+  margin: 0;
+  width: min(280px, 88vw);
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.oc-drawer::backdrop {
+  background: #19191961;
+}
+body:has(.oc-drawer[open]) {
+  overflow: hidden;
+}
 .oc-btn,
 .oc-primary,
 .oc-link {
@@ -98,8 +230,6 @@ input[type='checkbox'] {
   font-weight: 550;
   font-size: 14px;
 }
-.oc-nav nav a[aria-current],
-.oc-nav nav a:hover,
 .oc-btn:hover {
   color: var(--accent-dark);
   background: var(--accent-soft);
@@ -110,7 +240,6 @@ input[type='checkbox'] {
 }
 .oc-wrap h1 {
   font-size: 27px;
-  letter-spacing: -0.6px;
   margin: 10px 0;
 }
 .oc-wrap h2 {
@@ -254,14 +383,7 @@ input[type='checkbox'] {
   background: #fff2ec;
   color: #963918;
 }
-@media (max-width: 940px) {
-  .oc-nav {
-    padding: 0 14px;
-    gap: 14px;
-  }
-  .oc-nav nav a {
-    padding: 9px;
-  }
+@container workspace (max-width: 940px) {
   .oc-grid {
     grid-template-columns: 1fr;
   }
@@ -273,10 +395,6 @@ input[type='checkbox'] {
   }
   .oc-layout aside textarea {
     max-height: 150px;
-  }
-  .oc-logo {
-    font-size: 0;
-    gap: 0;
   }
   .oc-box {
     padding: 15px;

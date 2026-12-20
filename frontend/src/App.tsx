@@ -1,21 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Bookmark, BriefcaseBusiness, FileUser, Headphones, Search, Settings2, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { snapshot, type Snapshot } from './client'
 import Jobs from './jobs/Jobs'
 import Library from './Library'
 import Settings from './Settings'
+import Sidebar from './Sidebar'
 import type { Job } from './shared'
 const Editor = lazy(() => import('./editor/Editor'))
 const Interview = lazy(() => import('./interviews/Interview'))
 
-const tabs = [
-  ['search', '岗位发现', Search],
-  ['saved', '我的收藏', Bookmark],
-  ['applications', '投递管理', BriefcaseBusiness],
-  ['library', '我的简历', FileUser],
-  ['history', '快速面试', Headphones],
-  ['settings', '模型设置', Settings2],
-] as const
 const activeKey = 'open-career-selected-resume'
 function go(path: string) {
   location.hash = path
@@ -109,30 +102,19 @@ export default function App() {
     )
   }
   return (
-    <>
-      <header className="oc-nav">
-        <a href="#search" className="oc-logo">
-          <img src="/bread-logo.svg" width={32} alt="" />
-          Open Career
-        </a>
-        <nav>
-          {tabs.map(([key, label, Icon]) => (
-            <a key={key} href={'#' + key} aria-current={tab === key ? 'page' : undefined}>
-              <Icon size={17} />
-              {label}
-            </a>
-          ))}
-        </nav>
-      </header>
-      {error && (
-        <div className="oc-error" role="alert">
-          {error}
-          <button className="oc-link" onClick={() => notify('')}>
-            <X size={16} />
-          </button>
-        </div>
-      )}
-      <Suspense fallback={<p className="oc-wrap">正在载入…</p>}>{content()}</Suspense>
-    </>
+    <div className="oc-shell">
+      <Sidebar tab={tab} />
+      <main className="oc-content">
+        {error && (
+          <div className="oc-error" role="alert">
+            {error}
+            <button className="oc-link" aria-label="关闭提示" onClick={() => notify('')}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
+        <Suspense fallback={<p className="oc-wrap">正在载入…</p>}>{content()}</Suspense>
+      </main>
+    </div>
   )
 }
