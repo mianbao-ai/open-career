@@ -11,10 +11,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-import interviews
-from interviews import voice
-import providers
-import voice_models as models
+from features.interviews import api as interviews, session as sessions, voice
+from integrations.model_providers import providers, voice_models as models
 
 
 @pytest.fixture
@@ -114,7 +112,7 @@ def test_local_selection_cannot_leak_audio_to_saved_api(client, monkeypatch):
 
 
 def test_english_practice_without_chat(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(interviews.session, "DB", tmp_path / "sessions.sqlite")
+    monkeypatch.setattr(sessions, "DB", tmp_path / "sessions.sqlite")
     interviews.init()
     data = dict(
         title="工程师",

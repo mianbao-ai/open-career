@@ -3,7 +3,7 @@ WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci --no-fund --no-audit
 COPY frontend/ ./
-COPY backend/features/resume_agent/resume_layout.json /app/backend/features/resume_agent/resume_layout.json
+COPY backend/features/resumes/resume_layout.json /app/backend/features/resumes/resume_layout.json
 RUN npm run build
 
 FROM python:3.12-slim-bookworm

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { snapshot, type Snapshot } from './client'
 import Jobs from './jobs/Jobs'
+import RadarPage from './radar/Radar'
 import Library from './Library'
 import Settings from './Settings'
 import Sidebar from './Sidebar'
@@ -90,16 +91,15 @@ export default function App() {
           back={() => history.back()}
         />
       )
-    return (
-      <Jobs
-        mode={view === 'saved' || view === 'applications' ? view : 'search'}
-        resumeText={active?.text || ''}
-        onChoose={(job) => {
-          choose(job)
-          go('prepare')
-        }}
-      />
-    )
+    const jobs = {
+      resumeText: active?.text || '',
+      onChoose: (job: Job) => {
+        choose(job)
+        go('prepare')
+      },
+    }
+    if (view === 'radar') return <RadarPage onChoose={jobs.onChoose} active={active} selected={Number(id) || 0} />
+    return <Jobs {...jobs} mode={view === 'saved' || view === 'applications' ? view : 'search'} />
   }
   return (
     <div className="oc-shell">

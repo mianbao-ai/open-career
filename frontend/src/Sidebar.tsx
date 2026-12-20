@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight, Bookmark, BriefcaseBusiness, FileUser, Headphones, Layers, Menu, PanelLeftClose, PanelLeftOpen,
-  Search, Settings2, X, type LucideIcon,
+  Radar, Search, Settings2, X, type LucideIcon,
 } from 'lucide-react'
 
 const preference = 'open-career-sidebar-collapsed'
@@ -11,6 +11,7 @@ const stages = [
     label: '情报收集',
     links: [
       ['search', '岗位发现', Search],
+      ['radar', '岗位雷达', Radar],
       ['saved', '我的收藏', Bookmark],
     ],
   },

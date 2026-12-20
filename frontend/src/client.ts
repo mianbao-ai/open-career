@@ -9,12 +9,25 @@ export type Draft = {
   version: number
   updated: string
 }
-export type Snapshot = { id: string; title: string; text: string; job: Job | null; skills: string[] }
+export type Snapshot = {
+  id: string
+  title: string
+  text: string
+  job: Job | null
+  skills: string[]
+  projects: { name: string; skills: string[] }[]
+}
 
-export async function api<T>(path: string, body?: object, method = body ? 'POST' : 'GET'): Promise<T> {
+export async function api<T>(
+  path: string,
+  body?: object,
+  method = body ? 'POST' : 'GET',
+  signal?: AbortSignal,
+): Promise<T> {
   const form = body instanceof FormData
   const response = await fetch('/api/' + path, {
     method,
+    signal,
     headers: body && !form ? { 'Content-Type': 'application/json' } : {},
     body: form ? body : JSON.stringify(body),
   })

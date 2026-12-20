@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 
 from infrastructure.database import sql
 from main import app
-import providers
+from integrations.model_providers import providers
 
 
 @pytest.fixture
@@ -79,6 +79,16 @@ def test_new_copy_and_export(client):
         assert "示例用户" in parsed.json()["text"].replace(" ", "")
     assert client.delete(f"{create}/{copy}").is_success
     assert client.get(editor).status_code == 404
+
+
+def test_local_project_evidence(client):
+    path = '/api/workspace/drafts'
+    draft_id = client.post(path, json={
+        'text': '项目经历\n检索引擎\nPython 和 Redis 缓存优化\n技能：SQL',
+    }).json()['id']
+    view = client.get(path + '/' + draft_id).json()
+    assert view['projects'] == [{'name': '检索引擎', 'skills': ['Python', 'Redis']}]
+    assert 'SQL' in view['skills']
 
 
 def test_settings_consent_and_origin(client):

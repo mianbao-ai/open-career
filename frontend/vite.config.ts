@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    fs: { allow: [".", "../backend/features/resume_agent/resume_layout.json"] },
+    fs: { allow: [".", "../backend/features/resumes/resume_layout.json"] },
     proxy: {
       '/api': {target: 'http://127.0.0.1:8000', ws:true},
       '/health': 'http://127.0.0.1:8000',

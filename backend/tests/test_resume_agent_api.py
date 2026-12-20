@@ -1,6 +1,6 @@
 import pytest
 
-from features.resume_agent.patching import PatchError, apply_patches
+from features.resumes.patching import PatchError, apply_patches
 
 
 def test_resume_agent_patch_protocol():

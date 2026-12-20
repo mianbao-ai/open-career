@@ -190,6 +190,15 @@ input[type='checkbox'] {
   --oc-viewport: calc(100dvh - var(--oc-topbar));
   display: block;
 }
+@media (max-width: 1023px) {
+  /* Release the desktop column before React swaps the rail for the drawer. */
+  .oc-shell {
+    display: block;
+  }
+  .oc-rail {
+    display: none;
+  }
+}
 .oc-topbar {
   position: sticky;
   top: 0;

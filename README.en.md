@@ -61,6 +61,8 @@ The [sample CSV](docs/sample-jobs.csv) contains six fictional openings. Go to **
 
 The sample role calls for someone who can monitor search latency. Read the requirements in **岗位发现**, then click **收藏** to keep the job in **我的收藏** (Bookmarks). Once you select a resume, choose **简历关键词匹配** to sort jobs by shared skill terms. The count measures keyword overlap, not your odds of getting hired.
 
+Open **岗位雷达** (Job Radar), enter `搜索` for the role and `杭州` for the city, then click **订阅并扫描** (Subscribe and scan). Two sample jobs match. Radar scans your local job database by default. To refresh a public source, select one under **高级设置** (Advanced settings). Scheduled scans require the local server to be running.
+
 <details>
 <summary>See the job list, filters, and full job description</summary>
 

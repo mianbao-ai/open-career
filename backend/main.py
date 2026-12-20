@@ -1,6 +1,5 @@
 """Open Career runs a single local workspace on one origin."""
 
-from contextlib import asynccontextmanager
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -10,23 +9,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from infrastructure.database.sql import init_db, close_db
-from features.resume_agent.api import router as editor
-import interviews
-import jobs
-import providers
-import voice_models
-import workspace
-
-
-@asynccontextmanager
-async def lifespan(app):
-    await init_db()
-    jobs.init()
-    interviews.init()
-    yield
-    interviews.close_worker()
-    await close_db()
+from core.lifespan import lifespan
+from core.routes import vacancies
+from features.interviews import api as interviews
+from features.resumes import api as editor, workspace
+from integrations.model_providers import providers, voice_models
 
 
 app = FastAPI(title="Open Career", lifespan=lifespan)
@@ -58,9 +45,9 @@ def health():
 
 
 for router in (
-    editor,
+    editor.router,
     workspace.router,
-    jobs.router,
+    vacancies,
     interviews.router,
     providers.router,
     voice_models.router,

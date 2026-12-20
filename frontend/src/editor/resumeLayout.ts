@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import layout from '../../../backend/features/resume_agent/resume_layout.json';
+import layout from '../../../backend/features/resumes/resume_layout.json';
 
 type ResumeLayoutStyle = CSSProperties & Record<`--resume-${string}`, string>;
 

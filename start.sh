@@ -14,7 +14,7 @@ else
   backend/.venv/bin/python -m pip install -r backend/requirements.txt
 fi
 if [[ ! -f frontend/dist/index.html || "${1:-}" == "--build" ]] ||
-  [[ -n "$(find backend/features/resume_agent/resume_layout.json frontend/src frontend/public frontend/package*.json frontend/index.html frontend/vite.config.ts -newer frontend/dist/index.html -print -quit)" ]]; then
+  [[ -n "$(find backend/features/resumes/resume_layout.json frontend/src frontend/public frontend/package*.json frontend/index.html frontend/vite.config.ts -newer frontend/dist/index.html -print -quit)" ]]; then
   npm --prefix frontend ci --no-fund --no-audit
   npm --prefix frontend run build
 fi
