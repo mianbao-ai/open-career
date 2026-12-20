@@ -2,7 +2,7 @@
 
 .resume-assistant {
   height: calc(100vh - 72px);
-  background: #FAFAF9;
+  background: #F8FAFC;
   padding: 0;
   overflow: hidden;
 }
@@ -130,7 +130,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: 22px;
-  background: #FAFAF9;
+  background: #F8FAFC;
 }
 
 .agent-message-list {
@@ -255,7 +255,7 @@
   border-color: var(--accent);
   background: var(--accent-soft);
   color: #3730A3;
-  box-shadow: 0 0 0 3px rgba(193, 95, 60, 0.14);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 .resume-goal-purpose-grid button > span {
@@ -334,7 +334,7 @@
 .resume-goal-fields textarea:focus,
 .resume-goal-other-field textarea:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(193, 95, 60, 0.12);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .resume-goal-undecided-note {
@@ -449,7 +449,7 @@
 
 .resume-skill-button:hover:not(:disabled) {
   border-color: var(--accent);
-  background: #F5E4D8;
+  background: #DBEAFE;
 }
 
 .resume-skill-button:disabled {
@@ -960,7 +960,7 @@
   color: inherit;
   font: inherit;
   line-height: inherit;
-  outline: 2px solid rgba(193, 95, 60, 0.12);
+  outline: 2px solid rgba(37, 99, 235, 0.12);
   resize: vertical;
 }
 
@@ -1035,7 +1035,7 @@
   line-height: 1;
   white-space: nowrap;
   opacity: 0.82;
-  box-shadow: 0 1px 3px rgba(193, 95, 60, 0.12);
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.12);
   transition: opacity 120ms ease, border-color 120ms ease, background-color 120ms ease;
 }
 
@@ -1369,7 +1369,7 @@
 .resume-new-section-divider button:hover {
   background: var(--accent);
   color: #FFFFFF;
-  box-shadow: 0 4px 10px rgba(193, 95, 60, 0.18);
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.18);
 }
 
 .resume-section-library-backdrop {
@@ -1788,9 +1788,9 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-  border-bottom: 1px solid #EEEAE3;
-  background: #FFFCF7;
-  color: #5C5146;
+  border-bottom: 1px solid #E5E7EB;
+  background: #F8FAFC;
+  color: #475569;
   font-size: 12px;
 }
 
@@ -1928,7 +1928,7 @@
 
 .resume-template-card.selected {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(193, 95, 60, 0.13);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.13);
 }
 
 .resume-template-card:disabled {
@@ -3226,11 +3226,11 @@
 }
 
 .question-prompt-other-toggle:hover:not(:disabled) {
-  color: #9A4529;
+  color: var(--accent-dark);
 }
 
 .question-prompt-other-toggle.is-open {
-  color: #9A4529;
+  color: var(--accent-dark);
 }
 
 .question-prompt-other-toggle:disabled {
@@ -3324,14 +3324,14 @@
 }
 
 .question-prompt-options button:hover:not(:disabled) {
-  border-color: #D6C9B6;
-  background: #FFFCF7;
+  border-color: #CBD5E1;
+  background: #F8FAFC;
 }
 
 .question-prompt-options button.active {
-  border-color: #C15F3C;
-  background: #FFF7F2;
-  color: #9A4529;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-dark);
 }
 
 .question-prompt-options button > span {
@@ -3381,8 +3381,8 @@
 }
 
 .question-prompt-other textarea:focus {
-  border-color: #C15F3C;
-  box-shadow: 0 0 0 3px rgba(193, 95, 60, 0.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .question-prompt-other em {
@@ -3660,7 +3660,7 @@
   --resume-brand: var(--accent);
   --resume-brand-soft: var(--accent-soft);
   background:
-    radial-gradient(circle at 88% -10%, rgba(193, 95, 60, 0.16), transparent 32%),
+    radial-gradient(circle at 88% -10%, rgba(37, 99, 235, 0.16), transparent 32%),
     var(--panel);
 }
 
@@ -3713,14 +3713,14 @@
   border-color: var(--accent-border);
   background: #ffffff;
   color: var(--resume-brand);
-  box-shadow: 0 2px 7px rgba(193, 95, 60, 0.1);
+  box-shadow: 0 2px 7px rgba(37, 99, 235, 0.1);
 }
 
 .resume-workbench-toolbar button.primary {
   border-color: var(--resume-brand);
   border-radius: 10px;
   background: var(--resume-brand);
-  box-shadow: 0 5px 14px rgba(193, 95, 60, 0.2);
+  box-shadow: 0 5px 14px rgba(37, 99, 235, 0.2);
 }
 
 .resume-workbench-toolbar button.primary:hover:not(:disabled) {
@@ -3760,7 +3760,7 @@
 
 .resume-line-spacing-control:focus-within {
   border-color: var(--accent-border);
-  box-shadow: 0 0 0 3px rgba(193, 95, 60, 0.12);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .resume-workbench-body {
@@ -3800,13 +3800,13 @@
 
 .agent-composer:focus-within {
   border-color: var(--accent-border);
-  box-shadow: 0 3px 14px rgba(193, 95, 60, 0.1);
+  box-shadow: 0 3px 14px rgba(37, 99, 235, 0.1);
 }
 
 .rendered-resume-panel {
   border: 1px solid rgba(229, 227, 220, 0.94);
   border-radius: 18px;
-  background: rgba(235, 232, 222, 0.78);
+  background: rgba(226, 232, 240, 0.7);
   box-shadow: 0 12px 32px rgba(30, 41, 59, 0.06);
   padding: 0 28px;
 }
@@ -3842,7 +3842,7 @@
 .rendered-resume-page .resume-editable-text:hover,
 .rendered-resume-page .resume-editable-text:focus {
   background: rgba(249, 239, 231, 0.68);
-  box-shadow: 0 0 0 2px rgba(193, 95, 60, 0.32);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.32);
 }
 
 .resume-template-panel {
@@ -3875,14 +3875,14 @@
 
 .resume-template-card:hover {
   border-color: var(--accent-border);
-  box-shadow: 0 10px 24px rgba(193, 95, 60, 0.1);
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.1);
   transform: translateY(-2px);
 }
 
 .resume-template-card.selected {
   border-color: var(--accent);
   background: var(--surface);
-  box-shadow: 0 0 0 3px rgba(193, 95, 60, 0.14);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 .resume-header-topline {
@@ -4013,7 +4013,7 @@
 }
 
 .resume-template-thumbnail.senior-dense-v1 .resume-template-thumbnail-art {
-  background: linear-gradient(135deg, #fff7ed, #ffedd5);
+  background: linear-gradient(135deg, #eff6ff, #DBEAFE);
   color: #c2410c;
 }
 
