@@ -68,6 +68,16 @@ class AgentActivityOut(BaseModel):
     completed_at: Optional[str] = None
 
 
+class ToolStepOut(BaseModel):
+    """One tool call the agent made, shown as a small card under its reply."""
+
+    id: str
+    name: str
+    title: str
+    state: Literal["running", "done", "error"]
+    summary: Optional[str] = None
+
+
 class AgentMessageOut(BaseModel):
     id: str
     role: Literal["user", "assistant", "system"]
@@ -76,6 +86,7 @@ class AgentMessageOut(BaseModel):
     proposals: List[ChangeProposalOut] = Field(default_factory=list)
     questions: List[ClarifyingQuestionOut] = Field(default_factory=list)
     activity: Optional[AgentActivityOut] = None
+    tools: List[ToolStepOut] = Field(default_factory=list)
     created_at: str
 
 

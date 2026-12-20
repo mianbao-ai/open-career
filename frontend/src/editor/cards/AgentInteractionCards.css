@@ -57,3 +57,18 @@
 .agent-action-card-risk { white-space: pre-wrap; }
 .agent-action-card-error { color: #b91c1c; font-size: 12px; }
 .agent-action-card-actions [role="status"] { font-size: 11px; color: #6b7280; }
+
+.agent-tool-steps { margin: 2px 0 8px; color: #6b7280; font-size: 12px; }
+.agent-tool-steps-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 4px 0 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.agent-tool-steps-toggle:hover { color: #374151; }
+.agent-tool-steps-toggle:focus-visible { outline: 2px solid var(--accent-border); outline-offset: 2px; border-radius: 4px; }
+.agent-tool-steps ol { list-style: none; margin: 2px 0 0; padding: 0 0 0 6px; border-left: 2px solid #e5e7eb; display: grid; gap: 4px; }
+.agent-tool-steps li { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: 6px; line-height: 1.4; }
+.agent-tool-steps li svg { flex: 0 0 auto; }
+.agent-tool-steps li.done svg { color: var(--accent); }
+.agent-tool-steps li.error svg { color: #b45309; }
+.agent-tool-steps li .title { color: #374151; font-weight: 650; white-space: nowrap; }
+.agent-tool-steps li .summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-tool-steps .spin { animation: agent-tool-spin 1s linear infinite; }
+@keyframes agent-tool-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .agent-tool-steps .spin { animation: none; } }

@@ -263,6 +263,87 @@ async def stream_chat(messages, stream=True):
                 raise ValueError("模型未返回内容，请检查是否支持流式对话。")
 
 
+class ToolsUnsupported(Exception):
+    """The configured chat service refused a request that carried tool definitions."""
+
+
+# Services that refused tools once are not offered tools again until restart.
+_NO_TOOLS: set[tuple[str, str]] = set()
+
+
+def supports_tools() -> bool:
+    cfg = settings()
+    return (cfg["base"], cfg["model"]) not in _NO_TOOLS
+
+
+def _merge_tool_delta(calls: dict, deltas) -> None:
+    for delta in deltas or []:
+        index = delta.get("index", len(calls))
+        call = calls.setdefault(index, {"id": "", "name": "", "arguments": ""})
+        call["id"] = delta.get("id") or call["id"]
+        function = delta.get("function") or {}
+        call["name"] += function.get("name") or ""
+        call["arguments"] += function.get("arguments") or ""
+
+
+async def stream_chat_tools(messages, tools):
+    """Stream one OpenAI-compatible turn that may call tools.
+
+    Yields {"type": "text", "content": str} while the model writes, then one
+    {"type": "tool_calls", "calls": [{"id", "name", "arguments"}]} if it called
+    any tool. Raises ToolsUnsupported when the service rejects tool definitions.
+    """
+    cfg = settings()
+    if not cfg["base"] or not cfg["model"]:
+        raise ValueError("请在模型设置中填写对话服务并启用 AI。")
+    headers = {"Authorization": "Bearer " + cfg["key"]} if cfg["key"] else {}
+    body = {"model": cfg["model"], "messages": messages, "stream": True, "tools": tools}
+    calls: dict[int, dict] = {}
+    async with httpx.AsyncClient(timeout=120) as client:
+        async with client.stream(
+            "POST",
+            cfg["base"].rstrip("/") + "/chat/completions",
+            json=body,
+            headers=headers,
+        ) as res:
+            if res.status_code in (400, 404, 422, 501):
+                _NO_TOOLS.add((cfg["base"], cfg["model"]))
+                raise ToolsUnsupported(f"HTTP {res.status_code}")
+            if res.status_code != 200:
+                raise ValueError(
+                    f"对话服务返回 HTTP {res.status_code}，请检查地址、密钥和模型。"
+                )
+            if "application/json" in res.headers.get("content-type", ""):
+                message = json.loads(await res.aread())["choices"][0]["message"]
+                if message.get("content"):
+                    yield {"type": "text", "content": message["content"]}
+                for index, call in enumerate(message.get("tool_calls") or []):
+                    _merge_tool_delta(calls, [{**call, "index": index}])
+            else:
+                async for line in res.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if raw == "[DONE]":
+                        break
+                    choices = json.loads(raw).get("choices")
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+                    if text := delta.get("content"):
+                        yield {"type": "text", "content": text}
+                    _merge_tool_delta(calls, delta.get("tool_calls"))
+    if calls:
+        yield {
+            "type": "tool_calls",
+            "calls": [
+                {**call, "id": call["id"] or f"call_{index}"}
+                for index, call in sorted(calls.items())
+                if call["name"]
+            ],
+        }
+
+
 async def complete(system: str, prompt: str) -> str:
     messages = [
         {"role": "system", "content": system},

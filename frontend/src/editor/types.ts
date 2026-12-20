@@ -186,6 +186,14 @@ export interface ClarifyingQuestion {
   options: ClarifyingQuestionOption[];
 }
 
+export interface ToolStep {
+  id: string;
+  name: string;
+  title: string;
+  state: 'running' | 'done' | 'error';
+  summary?: string;
+}
+
 export interface AgentMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
@@ -194,5 +202,6 @@ export interface AgentMessage {
   proposals?: ChangeProposal[];
   questions?: ClarifyingQuestion[];
   activity?: AgentActivity;
+  tools?: ToolStep[];
   created_at: string;
 }

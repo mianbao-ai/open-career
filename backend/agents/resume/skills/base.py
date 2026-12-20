@@ -18,6 +18,9 @@ class ResumeSkillManifest:
     required_inputs: List[str] = field(default_factory=list)
     allowed_patch_roots: List[str] = field(default_factory=list)
     validators: List[str] = field(default_factory=list)
+    """Names from validators.VALIDATORS, run on every proposal of this skill."""
+    tools: List[str] = field(default_factory=list)
+    """Tools the agent may call while this skill is active."""
 
     def public_dict(self) -> Dict[str, Any]:
         """Return metadata safe to expose through the skills API."""

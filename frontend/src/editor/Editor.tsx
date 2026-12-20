@@ -18,6 +18,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import ProposalReviewCard from './cards/ProposalReviewCard';
+import ToolCallCard from './cards/ToolCallCard';
 import ClarifyingQuestionCard from './components/ClarifyingQuestionCard';
 import ResumeRenderPane, { type InlineTextSelection } from './components/ResumeRenderPane';
 import ResumeTemplatePanel from './components/ResumeTemplatePanel';
@@ -105,7 +106,7 @@ export default function Editor({sessionId, onInterview}: {sessionId: string; onI
     follow.current = true;
     setAgentActionError(null);
     try {
-      await resumeAgent.sendMessage(text, options);
+      await resumeAgent.sendMessage(text, { ...options, pageCount: options.pageCount ?? measuredPageCount ?? undefined });
     } catch {
       setInput(value => value || text.replace(/^\[直接优化模式\]/, ''));
     }
@@ -485,6 +486,12 @@ export default function Editor({sessionId, onInterview}: {sessionId: string; onI
                                     {message.content}
                                   </ReactMarkdown>
                                 </div>
+                              )}
+                              {message.tools && message.tools.length > 0 && (
+                                <ToolCallCard
+                                  steps={message.tools}
+                                  live={resumeAgent.isStreaming && index === resumeAgent.messages.length - 1}
+                                />
                               )}
                               {message.questions && message.questions.length > 0 && (
                                 <ClarifyingQuestionCard

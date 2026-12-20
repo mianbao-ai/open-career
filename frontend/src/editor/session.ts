@@ -240,6 +240,10 @@ export function useSession(id: string) {
           if (event === 'message_delta') update(m => ({ ...m, content: m.content + (data.content || '') }))
           if (event === 'proposal') update(m => ({ ...m, proposals: [...(m.proposals || []), data] }))
           if (event === 'question') update(m => ({ ...m, questions: data.questions }))
+          if (event === 'tool_start') update(m => ({ ...m, tools: [...(m.tools || []),
+            { id: data.id, name: data.name, title: data.title, state: 'running' }] }))
+          if (event === 'tool_end') update(m => ({ ...m, tools: m.tools?.map(t => t.id === data.id
+            ? { ...t, state: data.ok ? 'done' : 'error', summary: data.summary } : t) }))
           if (event === 'done') finished = true
         }
       }

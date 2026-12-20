@@ -10,6 +10,9 @@ from .registry import (
     build_skill_instruction,
     get_resume_skill,
     list_resume_skills,
+    skill_patch_roots,
+    skill_tools,
+    skill_validators,
     validate_skill_context,
 )
 
@@ -18,5 +21,8 @@ __all__ = [
     "build_skill_instruction",
     "get_resume_skill",
     "list_resume_skills",
+    "skill_patch_roots",
+    "skill_tools",
+    "skill_validators",
     "validate_skill_context",
 ]

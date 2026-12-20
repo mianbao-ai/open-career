@@ -6,7 +6,13 @@ import re
 from datetime import datetime, timezone
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
-from integrations.model_providers.providers import stream_chat
+from integrations.model_providers.providers import (
+    ToolsUnsupported,
+    stream_chat,
+    stream_chat_tools,
+    supports_tools,
+)
+from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -20,6 +26,10 @@ from .patching import (
     normalize_resume_document,
 )
 from agents.resume.prompts import build_system_prompt
+from agents.resume.agent import allowed_tools, build_agent_prompt
+from agents.resume.skills import skill_patch_roots, skill_validators
+from agents.runtime import run_agent
+from .tools import build_resume_tools
 
 
 def _now_iso() -> str:
@@ -190,6 +200,10 @@ def _extract_proposal(text: str) -> tuple[str, Optional[Dict[str, Any]]]:
 def _history_assistant_content(message: ResumeAgentMessage) -> str:
     content = message.content or ""
     payload = message.payload_json or {}
+    tools = payload.get("tools") if isinstance(payload, dict) else None
+    if isinstance(tools, list) and tools:
+        steps = "；".join(str(t.get("summary") or t.get("title") or "") for t in tools if isinstance(t, dict))
+        content = f"{content}\n\n[已执行：{steps}]".strip()
     questions = payload.get("questions") if isinstance(payload, dict) else None
     if not isinstance(questions, list) or not questions:
         return content
@@ -440,6 +454,18 @@ class ResumeAgentService:
             page_count=page_count,
         )
 
+        effective_style = "optimize" if skill_id else style
+        if supports_tools():
+            try:
+                async for event in self._tool_turn(
+                    db, session, history, audience or session.audience,
+                    effective_style, skill_id, page_count,
+                ):
+                    yield event
+                return
+            except ToolsUnsupported:
+                logger.info("Chat service refused tools; using the text protocol")
+
         # Stream from LLM; suppress tokens once a structured XML block starts
         full_text = ""
         stream_buffer = ""
@@ -502,6 +528,117 @@ class ResumeAgentService:
 
         if questions:
             yield {"event": "question", "data": {"questions": questions}}
+
+        yield {"event": "done", "data": {}}
+
+    async def _tool_turn(
+        self,
+        db: AsyncSession,
+        session: ResumeAgentSession,
+        history: List[ResumeAgentMessage],
+        audience: str,
+        style: Optional[str],
+        skill_id: Optional[str],
+        page_count: Optional[int],
+    ) -> AsyncGenerator[Dict[str, Any], None]:
+        """Run one turn in which the model calls tools; each call becomes a card."""
+        document = session.resume_document_json or {}
+        assistant_msg = ResumeAgentMessage(
+            session_id=session.id, role="assistant", content="", intent="question",
+        )
+        db.add(assistant_msg)
+        await db.commit()
+        await db.refresh(assistant_msg)
+        proposals: List[ResumeAgentProposal] = []
+
+        async def save_proposal(data: Dict[str, Any]) -> Dict[str, Any]:
+            patches = [dict(p) for p in data.get("patches") or []]
+            for index, patch in enumerate(patches):
+                patch["id"] = str(patch.get("id") or f"patch_{index + 1}")
+            row = ResumeAgentProposal(
+                session_id=session.id,
+                message_id=assistant_msg.id,
+                title=str(data.get("title") or "简历修改提案")[:255],
+                rationale=str(data.get("rationale") or ""),
+                patches_json=patches,
+                risk_notes_json=[str(n) for n in data.get("risk_notes") or []],
+            )
+            db.add(row)
+            await db.commit()
+            await db.refresh(row)
+            proposals.append(row)
+            return self.serialize_proposal(row)
+
+        tools = build_resume_tools(
+            document,
+            page_count,
+            save_proposal,
+            _normalize_questions,
+            skill_validators(skill_id),
+            skill_patch_roots(skill_id),
+        )
+        system = build_agent_prompt(
+            audience=audience,
+            resume_document=document,
+            target_role=session.target_role,
+            style=style,
+            skill_id=skill_id,
+            page_count=page_count,
+        )
+        messages: List[Dict[str, Any]] = [{"role": "system", "content": system}]
+        for msg in history:
+            if msg.role == "user":
+                messages.append({"role": "user", "content": msg.content})
+            elif msg.role == "assistant" and msg.id != assistant_msg.id:
+                messages.append({"role": "assistant", "content": _history_assistant_content(msg)})
+
+        text = ""
+        steps: List[Dict[str, Any]] = []
+        questions = None
+        started = False
+        try:
+            async for event in run_agent(
+                stream_chat_tools,
+                messages,
+                [tools[name] for name in allowed_tools(style, skill_id) if name in tools],
+                max_steps=8,
+            ):
+                started = True
+                kind, data = event["event"], event["data"]
+                if kind == "message_delta":
+                    text += data["content"]
+                elif kind == "tool_start":
+                    steps.append({"id": data["id"], "name": data["name"], "title": data["title"], "state": "running"})
+                elif kind == "tool_end":
+                    for step in steps:
+                        if step["id"] == data["id"]:
+                            step.update(state="done" if data["ok"] else "error", summary=data["summary"])
+                elif kind == "question":
+                    questions = data["questions"]
+                yield event
+        except ToolsUnsupported:
+            if started:
+                raise RuntimeError("模型中途拒绝了工具调用，请重试")
+            await db.delete(assistant_msg)
+            await db.commit()
+            raise
+        except ValueError as exc:
+            raise RuntimeError(str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Resume agent tool turn failed")
+            raise RuntimeError("模型连接失败，请检查设置后重试") from exc
+        finally:
+            if started or text:
+                assistant_msg.content = text.strip()
+                assistant_msg.intent = "proposal" if proposals else "question"
+                payload: Dict[str, Any] = {}
+                if steps:
+                    payload["tools"] = steps
+                if questions:
+                    payload["questions"] = questions
+                assistant_msg.payload_json = payload or None
+                db.add(assistant_msg)
+                await db.commit()
 
         yield {"event": "done", "data": {}}
 
@@ -609,6 +746,7 @@ class ResumeAgentService:
             "intent": message.intent,
             "proposals": [self.serialize_proposal(p) for p in (proposals or [])],
             "questions": payload.get("questions") or [],
+            "tools": payload.get("tools") or [],
             "created_at": message.created_at.isoformat(),
         }
 
