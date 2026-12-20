@@ -8,6 +8,7 @@ from fastapi import HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from providers import settings
+
 from .local_voice import infer
 
 
@@ -36,12 +37,15 @@ async def transcribe(request: Request):
         data.extend(chunk)
         if len(data) > 20_000_000:
             raise HTTPException(413, "语音过长，请分段回答。")
+    return await recognize(settings(), bytes(data))
+
+
+async def recognize(cfg, data: bytes):
     if not data or len(data) % 2:
         raise HTTPException(400, "录音无效")
-    cfg = settings()
     engine = cfg.get("stt_engine", "api")
     if engine and engine != "api":
-        return transcript(await infer("stt", engine, bytes(data)))
+        return transcript(await infer("stt", engine, data))
     wav = io.BytesIO()
     with wave.open(wav, "wb") as out:
         out.setparams((1, 2, 16000, 0, "NONE", "NONE"))
@@ -71,11 +75,14 @@ class Speech(BaseModel):
 
 
 async def speech(body: Speech):
-    cfg = settings()
+    return await synthesize(settings(), body.text)
+
+
+async def synthesize(cfg, text: str):
     engine = cfg.get("tts_engine", "api")
     if engine and engine != "api":
         return Response(
-            content=await infer("tts", engine, body.text),
+            content=await infer("tts", engine, text),
             media_type="audio/wav",
             headers={"Cache-Control": "no-store"},
         )
@@ -85,7 +92,7 @@ async def speech(body: Speech):
         "speech",
         json={
             "model": cfg.get("tts_model"),
-            "input": body.text,
+            "input": text,
             "voice": cfg.get("tts_voice") or "alloy",
             "response_format": "mp3",
         },

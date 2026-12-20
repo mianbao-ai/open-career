@@ -23,7 +23,11 @@ Open [localhost:8765](http://127.0.0.1:8765). To run in Docker, use `docker comp
 1. In **岗位发现**, open **数据源** to sync a public feed, or **导入岗位** to paste a JD or import CSV/XLSX. The domestic index may download over 150 MB. Filter by location, keywords, source or hiring track. Bookmark jobs and track applications. Apply on the employer's site.
 2. Choose **定制简历** to upload a text PDF, DOCX or TXT, start from scratch, or tailor a separate copy of an existing draft. Select a resume under **我的简历** to sort listings by shared skill terms.
 3. Edit inline, adjust the layout, review individual changes and export PDF or Word. Seven layouts are available. PDF export uses Chrome when available, with LibreOffice or a built-in layout as fallbacks. Pagination may differ.
-4. Choose **模拟面试** for 3, 5 or 8 questions. Type or enable the microphone. Speech interrupts playback. After a pause, the browser sends the utterance for transcription. **下一题** saves the answer and moves on, counting blank answers as skipped. **完成面试** produces a review. Reopen sessions in **快速面试**.
+4. Open **模拟面试** from the editor or use the current resume in **快速面试**. Check the job and resume, select 3, 5 or 8 questions and click **开始语音面试**. Grant microphone access to hear the opening question. Choose **文字练习** for text practice.
+
+Speak to interrupt the interviewer. A pause of about a second triggers a follow-up or the next question. Local recognition shows interim captions. Compatible HTTP APIs return a transcript after each utterance. Adjust the speaking rate at the top. Use the bottom controls to mute, open the draggable local camera preview or show the transcript and type an answer. Camera frames stay in the browser.
+
+Say “next question” or use the skip button to save your current answer and advance. Empty answers count as skipped. **返回选择** leaves a session available to resume. The final answer triggers a report. Choose **结束并生成报告** to finish early.
 
 ## Models and privacy
 

@@ -130,3 +130,19 @@ def test_separate_services(client, monkeypatch):
         == "第一题回答"
     )
     assert client.post("speech", json={"text": "问题"}).content == b"test-audio"
+
+
+def test_spoken_advance(client):
+    key = client.post("", json=SETUP).json()["id"]
+
+    def say(index, text):
+        return client.post(
+            f"{key}/turn", json={"index": index, "action": "answer", "text": text}
+        ).json()
+
+    kept = say(0, "优化了索引。请进入下一题吧。")
+    assert kept["index"] == 1 and kept["turns"][0]["text"] == "优化了索引"
+    assert say(1, "下一题的思路也类似。")["index"] == 1
+    assert say(1, "换个问题。")["index"] == 2
+    result = say(2, "Next question please.")
+    assert result["finished"] and len(result["turns"]) == 2

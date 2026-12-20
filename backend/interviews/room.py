@@ -28,12 +28,20 @@ def commit(key: str, command: Command):
     session = load(key)
     check(session, command.index)
     text = command.text.strip()
-    if re.fullmatch(
-        r"(?:请|直接)?(?:下一题|下一个问题|跳过(?:这题)?|skip|next question)(?:吧)?[。.!！]?",
-        text.lower(),
-    ):
-        command.action = "finish" if command.action == "finish" else "next"
-        text = ""
+    # Recognize a standalone request or a clearly separated closing command.
+    # Preserve any answer before it, including an in-progress manual submission.
+    skip = re.search(
+        r"(?:^|[。！？,.!?，；;\n]\s*)(?:请|直接|麻烦|我们)?(?:进入|继续|问)?"
+        r"(?:下一(?:道题|题|个问题|问)|下道题|换(?:一题|个问题)|跳过(?:这题)?|"
+        r"skip(?: this(?: question)?)?|next(?: one| question)?|move on)"
+        r"(?:吧| please)?[。.!！?？]*$",
+        text,
+        re.IGNORECASE,
+    )
+    if skip:
+        if command.action == "answer":
+            command.action = "next"
+        text = text[: skip.start()].strip()
     if text:
         session["turns"].append(
             {"index": command.index, "role": "candidate", "text": text}

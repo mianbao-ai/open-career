@@ -1,4 +1,4 @@
-"""Run native CPU inference in one lazy worker, isolated from the web server."""
+"""Use one lazy worker per audio direction so synthesis never stalls recognition."""
 
 import asyncio
 import io
@@ -12,29 +12,29 @@ from fastapi import HTTPException
 
 from voice_models import MODELS, ready
 
-_pool = None
+_pools: dict[str, ProcessPoolExecutor] = {}
 
 
 def close_worker():
-    global _pool
-    if _pool is not None:
-        _pool.shutdown(wait=False, cancel_futures=True)
-        _pool = None
+    for pool in _pools.values():
+        pool.shutdown(wait=False, cancel_futures=True)
+    _pools.clear()
 
 
 async def infer(kind, key, payload):
-    global _pool
     if not ready(kind, key):
         raise HTTPException(400, "请在模型设置中安装所选语音模型。")
-    if _pool is None:
-        _pool = ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn"))
-    pool = _pool
+    if kind not in _pools:
+        _pools[kind] = ProcessPoolExecutor(
+            1, mp_context=multiprocessing.get_context("spawn")
+        )
+    pool = _pools[kind]
     fn = _recognize if kind == "stt" else _synthesize
     try:
         return await asyncio.get_running_loop().run_in_executor(pool, fn, key, payload)
     except Exception as exc:
-        if isinstance(exc, BrokenProcessPool) and pool is _pool:
-            close_worker()
+        if isinstance(exc, BrokenProcessPool) and pool is _pools.get(kind):
+            _pools.pop(kind).shutdown(wait=False, cancel_futures=True)
         raise HTTPException(
             503, "本机语音推理失败，请检查模型文件、语种和可用内存。"
         ) from exc
@@ -45,7 +45,7 @@ def _recognizer(key):
     import sherpa_onnx as s
 
     root = MODELS[key].path
-    common = dict(tokens=str(root / "tokens.txt"), num_threads=3)
+    common = {"tokens": str(root / "tokens.txt"), "num_threads": 3}
     if key == "sensevoice":
         return s.OfflineRecognizer.from_sense_voice(
             model=str(root / "model.int8.onnx"), language="auto", use_itn=True, **common

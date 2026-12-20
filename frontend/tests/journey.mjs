@@ -130,10 +130,31 @@ try {
   page.on('response', (r) => {
     if (r.status() >= 400) console.error(r.status(), r.url())
   })
+  const received = []
+  const sent = []
+  page.on('websocket', (socket) => {
+    if (!socket.url().endsWith('/live')) return
+    const kind = (frame) => (typeof frame.payload === 'string' ? JSON.parse(frame.payload).type : 'audio')
+    socket.on('framereceived', (frame) => received.push(kind(frame)))
+    socket.on('framesent', (frame) => sent.push(kind(frame)))
+  })
   await page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = async () => {
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      if (constraints.video) {
+        const canvas = document.createElement('canvas')
+        window.camera = canvas.captureStream(1)
+        return window.camera
+      }
+      if (window.denyMic) throw new DOMException('Denied', 'NotAllowedError')
       const ctx = new AudioContext()
       const out = ctx.createMediaStreamDestination()
+      window.mic = out.stream
+      window.talk = () => {
+        const tone = ctx.createOscillator()
+        tone.connect(out)
+        tone.start()
+        return tone
+      }
       if (window.sample) {
         const audio = ctx.createBufferSource()
         audio.buffer = await ctx.decodeAudioData(window.sample)
@@ -143,8 +164,10 @@ try {
       }
       const tone = ctx.createOscillator()
       tone.connect(out)
-      tone.start(ctx.currentTime + 0.45)
-      tone.stop(ctx.currentTime + 1.1)
+      window.answer = () => {
+        tone.start(ctx.currentTime + 0.25)
+        tone.stop(ctx.currentTime + 0.95)
+      }
       return out.stream
     }
     const start = AudioBufferSourceNode.prototype.start
@@ -230,8 +253,6 @@ try {
   await visible(revised)
   await page.getByLabel('面试题数').selectOption('3')
   await page.getByLabel('使用 AI 出题').check()
-  await click('开始面试')
-  await visible(questions[0])
   if (local) {
     await page.evaluate(
       async (text) => {
@@ -249,18 +270,39 @@ try {
         : '我在实习中负责优化搜索系统，提高了查询速度。',
     )
   }
-  await click('开启双向语音')
+  await click('开始语音面试')
+  await visible(english ? 'Welcome to the interview' : '欢迎参加今天的面试')
+  await visible(questions[0])
   await visible(followup)
   assert.equal(await page.evaluate(() => window.interrupted), true)
+  assert.ok(received.includes('ready') && received.includes('audio') && received.includes('final'))
+  assert.ok(sent.includes('stop') && sent.filter((kind) => kind === 'audio').length > 12)
+  assert.ok(sent.indexOf('start') < sent.indexOf('end'))
+  if (local === 'zh') assert.ok(received.includes('partial'))
+  assert.equal(await page.locator('.iv-bars i').count(), 5)
   await shot('voice')
-  await click('关闭语音')
-  await page.locator('textarea').fill('由我独立负责落地')
+  await page.getByLabel('调整面试官语速').selectOption('1.3')
+  await click('关闭麦克风')
+  assert.equal(await page.evaluate(() => window.mic.getAudioTracks()[0].enabled), false)
+  await click('开启摄像头')
+  await page.waitForFunction(() => window.camera?.active)
+  await click('关闭摄像头')
+  await page.waitForFunction(() => !window.camera.active)
+  await click('结束并生成报告')
+  await click('继续面试')
+  await click('展开对话记录')
+  await visible(local ? (english ? 'search engine' : '搜索系统') : '我在实习中优化了倒排索引')
+  await page.getByLabel('文字回答').fill('由我独立负责落地')
+  await click('关闭对话记录')
   await click('下一题')
   await visible(questions[1])
   await click('下一题')
   await visible(questions[2])
-  await page.locator('textarea').fill('用固定样本对比延时')
-  await click('完成面试')
+  await click('展开对话记录')
+  await page.getByLabel('文字回答').fill('用固定样本对比延时')
+  await click('关闭对话记录')
+  await click('结束并生成报告')
+  await page.waitForFunction(() => !window.mic.active)
   await visible('复盘完成')
   await page.reload()
   await click('查看报告')
@@ -283,6 +325,67 @@ try {
     ],
   )
   await page.setViewportSize({ width: 390, height: 844 })
+  if (!local) {
+    await click('练习记录')
+    await page.getByLabel('面试题数').selectOption('3')
+    await page.getByLabel('使用 AI 出题').check()
+    await page.evaluate(() => {
+      window.denyMic = true
+    })
+    await click('开始语音面试')
+    await visible('请允许访问麦克风')
+    await page.getByLabel('文字回答').waitFor()
+    await click('关闭对话记录')
+    await page.evaluate(() => {
+      window.denyMic = false
+    })
+    await click('重试语音')
+    await visible(followup)
+    await shot('mobile')
+    assert.ok(await page.evaluate(() => document.querySelector('.iv-stage').scrollWidth <= innerWidth))
+    // Reply to the follow-up hands-free. The room should advance by itself.
+    await page.evaluate(() => {
+      const tone = window.talk()
+      setTimeout(() => tone.stop(), 550)
+    })
+    await visible(questions[1])
+    await page.evaluate(() => {
+      window.tone = window.talk()
+    })
+    await page.waitForFunction(() => document.querySelector('.iv-bars').dataset.phase === 'listening')
+    await click('下一题')
+    await page.evaluate(() => window.tone.stop())
+    await visible(questions[2])
+    await click('返回选择')
+    await page.waitForFunction(() => !window.mic.active)
+    await click('继续练习')
+    await visible(questions[2])
+    await page.waitForFunction(() => window.mic.active)
+    // The resumed microphone answers the final question. Respond to its
+    // follow-up and wait for the report without pressing finish.
+    await visible(followup)
+    await page.evaluate(() => {
+      const tone = window.talk()
+      setTimeout(() => tone.stop(), 550)
+    })
+    await visible('复盘完成')
+    const [second] = await (await page.request.get(url + '/api/interviews')).json()
+    const persisted = await (await page.request.get(url + '/api/interviews/' + second.id)).json()
+    assert.deepEqual(
+      persisted.turns.filter((t) => t.role === 'candidate').map((t) => t.index),
+      [0, 0, 1, 2, 2],
+    )
+    assert.equal(persisted.finished, true)
+    await page.waitForFunction(() => !window.mic.active)
+    await click('练习记录')
+    await click('文字练习')
+    await page.getByLabel('文字回答').fill('我使用合成数据做性能回归')
+    await click('关闭对话记录')
+    await click('结束并生成报告')
+    await click('仍然结束')
+    await visible('复盘完成')
+    await visible('我使用合成数据做性能回归')
+  }
   await page.getByRole('link', { name: '岗位发现' }).click()
   await visible('1 个岗位')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

@@ -1,17 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  ArrowLeft,
-  ChevronRight,
-  Mic,
-  MicOff,
-  RotateCcw,
-  Send,
-  SkipForward,
-  Trash2,
-  Volume2,
-} from 'lucide-react'
+import { ArrowLeft, Mic, RotateCcw, Trash2 } from 'lucide-react'
+import Stage, { PreparingRoom, type StageProps } from './Stage'
 import type { Job } from '../shared'
-import { request, Voice } from './audio'
+import { request, Voice, type Transcript } from './audio'
 import './interview.css'
 
 type Props = { job: Job | null; resumeText: string; resumeTitle: string; onBack: () => void }
@@ -41,12 +32,25 @@ type Session = RecordInfo & {
 const line = (s: Session) =>
   s.turns.find((t) => t.index === s.index && t.role === 'interviewer')?.text || s.questions[s.index]
 
+function opening(s: Session) {
+  if (s.index || s.turns.length) return line(s)
+  const intro =
+    s.language === 'en'
+      ? `Welcome to the interview. We have ${s.questions.length} questions today. Let's begin. `
+      : `你好，欢迎参加今天的面试。今天一共有${s.questions.length}道题，我们从第一题开始。`
+  return intro + line(s)
+}
+
 export default function Interview({ job, resumeText, resumeTitle, onBack }: Props) {
   const [records, setRecords] = useState<RecordInfo[]>([])
   const [language, setLanguage] = useState('zh')
   const [englishVoice, setEnglishVoice] = useState(false)
   const [count, setCount] = useState(5)
   const [ai, setAi] = useState(false)
+  const [textOnly, setTextOnly] = useState(false)
+  const [voiceReady, setVoiceReady] = useState<boolean | null>(null)
+  const attempt = useRef(0)
+  const context = useRef<AudioContext | null>(null)
   const [current, setCurrent] = useState<Session | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -57,21 +61,51 @@ export default function Interview({ job, resumeText, resumeTitle, onBack }: Prop
     void fetch('/api/settings')
       .then((r) => r.json())
       .then((cfg) => {
+        setVoiceReady(!!(cfg.consent && cfg.stt_ready && cfg.tts_ready))
         if (cfg.stt_engine === 'parakeet-v2' || cfg.tts_engine === 'piper') {
           setEnglishVoice(true)
           setLanguage('en')
         }
         if (cfg.consent && cfg.base && cfg.model) setAi(true)
       })
-      .catch(() => setAi(false))
+      .catch(() => setVoiceReady(false))
+    return () => {
+      if (context.current && context.current.state !== 'closed') void context.current.close()
+    }
   }, [])
-  async function start() {
-    if (!job) return
+  async function enter(load: () => Promise<Session>, text = false) {
+    const token = ++attempt.current
+    setTextOnly(text)
+    context.current = null
+    if (!text && window.AudioContext) {
+      // Unlock playback in the click gesture, before waiting for the question plan.
+      try {
+        context.current = new AudioContext({ sampleRate: 16000 })
+        void context.current.resume().catch(() => {})
+      } catch {
+        // The room can still offer retry and text answers.
+      }
+    }
     setBusy(true)
     setError('')
     try {
-      setCurrent(
-        await request('', {
+      const next = await load()
+      if (token !== attempt.current) void refresh()
+      else setCurrent(next)
+    } catch (e) {
+      if (token !== attempt.current) return
+      if (context.current && context.current.state !== 'closed') void context.current.close()
+      setError((e as Error).message)
+    } finally {
+      if (token === attempt.current) setBusy(false)
+    }
+  }
+
+  function start(text = false) {
+    if (!job) return
+    void enter(
+      () =>
+        request('', {
           count,
           language,
           ai,
@@ -82,17 +116,25 @@ export default function Interview({ job, resumeText, resumeTitle, onBack }: Prop
           resume: resumeText,
           resume_title: resumeTitle,
         }),
-      )
-    } catch (e) {
-      fail(e as Error)
-    } finally {
-      setBusy(false)
-    }
+      text,
+    )
   }
+  if (busy && !textOnly)
+    return (
+      <PreparingRoom
+        onBack={() => {
+          attempt.current++
+          setBusy(false)
+          if (context.current && context.current.state !== 'closed') void context.current.close()
+        }}
+      />
+    )
   if (current)
     return (
       <Practice
         initial={current}
+        textOnly={textOnly}
+        unlocked={context.current}
         close={() => {
           setCurrent(null)
           void refresh()
@@ -144,21 +186,39 @@ export default function Interview({ job, resumeText, resumeTitle, onBack }: Prop
           </div>
           <p>
             {ai ? '岗位、简历与回答会送至设置中的对话模型。' : '使用本机规则出题和复盘。'}
-            开始后可随时开启双向语音或用文字回答。
+            开始后将自动连接麦克风，摄像头默认关闭，仅用于本地预览。
           </p>
           {englishVoice && language === 'zh' && (
             <p>当前有仅支持英语的语音模型。中文语音面试建议使用 SenseVoice 和 MeloTTS。</p>
           )}
           {(!resumeText.trim() || !job.description.trim()) && <p>请先补充岗位描述和简历内容。</p>}
-          <button
-            className="iv-main"
-            disabled={busy || !resumeText.trim() || !job.description.trim()}
-            onClick={start}
-          >
-            {busy ? '正在准备问题…' : '开始面试'}
-            <ChevronRight />
-          </button>
+          {voiceReady === false && (
+            <p>
+              语音面试需要在<a href="#settings">模型设置</a>配置识别和合成，并确认数据使用。
+            </p>
+          )}
+          <div className="iv-row">
+            <button
+              className="iv-main"
+              disabled={busy || !voiceReady || !resumeText.trim() || !job.description.trim()}
+              onClick={() => start()}
+            >
+              <Mic size={17} />
+              {busy && !textOnly ? '正在准备问题…' : '开始语音面试'}
+            </button>
+            <button
+              disabled={busy || !resumeText.trim() || !job.description.trim()}
+              onClick={() => start(true)}
+            >
+              {busy && textOnly ? '正在准备问题…' : '文字练习'}
+            </button>
+          </div>
         </section>
+      )}
+      {!job && (
+        <p>
+          在<a href="#library">我的简历</a>选择带有目标岗位的简历，即可进入语音面试。
+        </p>
       )}
       {error && <p role="alert">{error}</p>}
       <h3>练习记录</h3>
@@ -175,11 +235,8 @@ export default function Interview({ job, resumeText, resumeTitle, onBack }: Prop
             </p>
           </div>
           <button
-            onClick={() =>
-              request('/' + r.id)
-                .then(setCurrent)
-                .catch(fail)
-            }
+            disabled={busy}
+            onClick={() => void enter(() => request('/' + r.id), !!r.finished || !voiceReady)}
           >
             {r.finished ? '查看报告' : '继续练习'}
           </button>
@@ -200,111 +257,188 @@ export default function Interview({ job, resumeText, resumeTitle, onBack }: Prop
   )
 }
 
-function Practice({ initial, close }: { initial: Session; close: () => void }) {
+type PracticeProps = { initial: Session; close: () => void; textOnly: boolean; unlocked: AudioContext | null }
+
+function Practice({ initial, close, textOnly, unlocked }: PracticeProps) {
   const [s, update] = useState(initial)
+  const first = !textOnly && !initial.index && !initial.turns.length ? opening(initial) : initial.questions[0]
   const [draft, edit] = useState('')
-  const [status, show] = useState('')
+  const [phase, show] = useState<StageProps['phase']>(textOnly ? 'text' : 'connecting')
+  const [partial, preview] = useState('')
   const [error, warn] = useState('')
-  const [live, activate] = useState(false)
+  const [muted, mute] = useState(false)
   const [busy, lock] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
   const voice = useRef<Voice | null>(null)
   const session = useRef(initial)
   const epoch = useRef(0)
   const deciding = useRef(0)
+  const speed = useRef(1)
   const queue = useRef(Promise.resolve())
   const path = '/' + s.id
-  const fail = (e: Error) => {
-    warn(e.message)
-    show('')
-  }
+
   function stop() {
     voice.current?.close()
     voice.current = null
-    activate(false)
+    preview('')
   }
-  useEffect(
-    () => () => {
+
+  // A cancelled mount must not request a second microphone in React StrictMode.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (!initial.finished && !textOnly) void connect(unlocked)
+    }, 0)
+    return () => {
+      clearTimeout(timer)
       epoch.current++
       voice.current?.close()
       voice.current = null
-    },
-    [],
-  )
+    }
+  }, [])
+
+  function fail(message: string) {
+    warn(message)
+    preview('')
+    show(voice.current ? 'idle' : 'text')
+  }
+
+  async function connect(ctx: AudioContext | null = null) {
+    stop()
+    show('connecting')
+    warn('')
+    mute(false)
+    let audio: Voice | undefined
+    try {
+      const context = ctx ?? new AudioContext({ sampleRate: 16000 })
+      void context.resume().catch(() => {})
+      audio = new Voice(context, {
+        interrupt,
+        answer: (result) => send('answer', '', result),
+        partial: preview,
+        playing: (active) => show(active ? 'speaking' : 'idle'),
+        error: fail,
+        lost: (message) => {
+          if (voice.current !== audio) return
+          stop()
+          fail(message)
+        },
+      })
+      voice.current = audio
+      const cfg = await fetch('/api/settings').then((r) => r.json())
+      if (voice.current !== audio) return
+      if (!cfg.consent || !cfg.stt_ready || !cfg.tts_ready)
+        throw new Error('请在模型设置中启用语音识别和合成。')
+      if (cfg.tts_engine === 'piper' && session.current.language !== 'en')
+        throw new Error('中文面试请切换至 MeloTTS。')
+      await audio.open(initial.id)
+      if (voice.current !== audio) return
+      audio.rate(speed.current)
+      show('idle')
+      audio.speak(opening(session.current))
+    } catch (e) {
+      if (audio && voice.current !== audio) return
+      stop()
+      const err = e as Error
+      fail(
+        err.name === 'NotAllowedError'
+          ? '请允许访问麦克风，或使用文字回答。'
+          : err.name === 'NotFoundError'
+            ? '未找到麦克风，可使用文字回答。'
+            : err.message,
+      )
+    }
+  }
 
   async function report() {
-    show('正在生成复盘…')
+    setReviewing(true)
     try {
       apply(await request(path + '/review', {}))
     } catch (e) {
-      fail(e as Error)
+      fail((e as Error).message)
     } finally {
-      show('')
+      setReviewing(false)
     }
   }
   function apply(next: Session) {
     session.current = next
     update(next)
   }
+
   function render(next: Session) {
     apply(next)
-    show('')
+    preview('')
+    show(voice.current ? 'idle' : 'text')
     if (next.finished) {
       stop()
       if (next.ai && next.turns.some((t) => t.role === 'candidate')) void report()
-    } else {
-      void voice.current?.speak(line(next)).catch(fail)
-    }
+    } else voice.current?.speak(line(next))
   }
+
   function interrupt() {
     epoch.current++
-    show('正在听…')
-    // Only invalidate a server decision if there is one in flight.
+    warn('')
+    preview('')
+    show('listening')
+    // Invalidate an in-flight model decision without losing the earlier answer.
     if (!deciding.current) return
     const index = session.current.index
     queue.current = queue.current
       .then(async () => {
-        if (session.current.index !== index) return
-        apply(await request(path + '/turn', { index, action: 'commit' }))
+        if (index === session.current.index) apply(await request(path + '/turn', { index, action: 'commit' }))
       })
-      .catch(fail)
+      .catch((e: Error) => fail(e.message))
   }
+
   async function decide(next: Session, turn: number) {
     deciding.current = turn
-    show('面试官正在思考…')
+    if (voice.current) show('thinking')
     try {
       const result = await request(path + '/decide?version=' + next.version, {})
       if (epoch.current === turn) render(result)
     } catch (e) {
-      if (epoch.current === turn) fail(e as Error)
+      if (epoch.current === turn) fail((e as Error).message)
     } finally {
       if (deciding.current === turn) deciding.current = 0
     }
   }
-  function send(action: 'next' | 'answer' | 'finish', text: string, clip?: Blob | null) {
+
+  function send(action: 'next' | 'answer' | 'finish' | 'commit', text: string, clip?: Transcript) {
     const turn = ++epoch.current
     const index = session.current.index
-    const manual = action !== 'answer' || !clip || !!text
-    if (manual) lock(true)
-    voice.current?.stop()
+    const manual = action !== 'answer' || !!text
+    const audio = voice.current
+    if (manual) {
+      lock(true)
+      if (audio) audio.paused = true
+    }
+    audio?.stop()
     warn('')
+    if (clip) show('transcribing')
     queue.current = queue.current
       .then(async () => {
         if (index !== session.current.index || session.current.finished) return
         if (clip) {
-          show('正在转写…')
-          const transcript = await request('/transcribe', clip)
-          text = [text, transcript.text].filter(Boolean).join('\n')
+          const result = await clip
+          if (result.error && !text.trim()) throw Error(result.error)
+          text = [text, result.text].filter(Boolean).join('\n')
         }
         const next: Session = await request(path + '/turn', { index, text, action })
         if (manual) edit('')
+        if (action === 'commit') {
+          close()
+          return
+        }
         if (next.finished || next.index !== index) render(next)
         else {
           apply(next)
-          if (turn === epoch.current) void decide(next, turn)
+          if (turn === epoch.current) {
+            preview('')
+            void decide(next, turn)
+          }
         }
       })
-      .catch(async (e) => {
-        fail(e)
+      .catch(async (e: Error) => {
+        fail(e.message)
         const latest = await request(path).catch(() => null)
         if (latest) {
           apply(latest)
@@ -312,39 +446,58 @@ function Practice({ initial, close }: { initial: Session; close: () => void }) {
         }
       })
       .finally(() => {
-        if (manual) lock(false)
+        if (manual) {
+          if (audio) audio.paused = false
+          lock(false)
+        }
       })
   }
-  async function toggle() {
-    if (voice.current) {
-      stop()
-      show('')
-      return
+
+  if (!s.finished) {
+    const messages: StageProps['messages'] = []
+    for (let i = 0; i <= s.index; i++) {
+      messages.push({ role: 'bot', text: i === 0 ? first : s.questions[i] })
+      for (const t of s.turns.filter((t) => t.index === i))
+        messages.push({ role: t.role === 'candidate' ? 'user' : 'bot', text: t.text })
     }
-    warn('')
-    try {
-      const audio = new Voice(interrupt, (clip) => send('answer', '', clip))
-      voice.current = audio
-      activate(true)
-      const cfg = await fetch('/api/settings').then((r) => r.json())
-      if (voice.current !== audio) return
-      if (!cfg.consent) throw new Error('请先在模型设置中确认数据使用并启用 AI。')
-      if (cfg.tts_engine === 'piper' && session.current.language !== 'en')
-        throw new Error('Piper Lessac 仅支持英语，中文面试请切换至 MeloTTS。')
-      if (!cfg.stt_ready || !cfg.tts_ready) {
-        const missing = [!cfg.stt_ready && '语音识别', !cfg.tts_ready && '语音合成']
-          .filter(Boolean)
-          .join('和')
-        throw new Error('请在模型设置中为' + missing + '安装本机模型或配置 API。')
-      }
-      await audio.open()
-      if (voice.current === audio) await audio.speak(line(session.current))
-    } catch (e) {
-      stop()
-      warn('语音未开启，请检查麦克风权限和语音服务。' + (e as Error).message)
+    if (partial) messages.push({ role: 'user', text: partial, interim: true })
+    const manual = (action: 'answer' | 'next' | 'finish' | 'commit') => {
+      if (!busy) send(action, draft, voice.current?.flush())
     }
+    return (
+      <Stage
+        messages={messages}
+        phase={phase}
+        error={error}
+        busy={busy}
+        muted={muted}
+        index={s.index}
+        count={s.questions.length}
+        draft={draft}
+        onDraft={edit}
+        onBack={() => {
+          if (busy) return
+          if (phase === 'connecting') close()
+          else manual('commit')
+        }}
+        onSend={() => manual('answer')}
+        onNext={() => manual('next')}
+        onEnd={() => manual('finish')}
+        levels={() => voice.current?.levels() ?? [0, 0, 0, 0, 0]}
+        onRate={(n) => {
+          speed.current = n
+          voice.current?.rate(n)
+        }}
+        onRetry={() => void connect()}
+        onMic={() => {
+          voice.current?.mute(!muted)
+          mute(!muted)
+        }}
+        onReplay={() => voice.current?.speak(line(session.current))}
+      />
+    )
   }
-  const turns = s.turns.filter((t) => t.index === s.index)
+
   return (
     <div className="oc-interview">
       <div className="iv-row">
@@ -357,102 +510,34 @@ function Practice({ initial, close }: { initial: Session; close: () => void }) {
         </b>
       </div>
       {error && <p role="alert">{error}</p>}
-      {s.ai && s.generator === 'local' && <p role="alert">AI 出题未成功，已用这份 JD 和简历在本机出题。</p>}
-      {s.ai && s.fallback && <p role="alert">本轮对话模型未响应，已按本机规则处理。</p>}
-      {s.finished ? (
-        <>
-          <section>
-            <small>{s.reviewed ? 'AI 复盘' : '本机统计'}</small>
-            <h2>面试报告</h2>
-            <p>{s.report}</p>
-            {status && <p>{status}</p>}
-            {s.ai && !s.reviewed && !status && s.turns.length > 0 && (
-              <button onClick={report}>
-                <RotateCcw />
-                重新生成 AI 复盘
-              </button>
-            )}
-          </section>
-          {s.questions.map((q, i) => (
-            <section key={i}>
-              <b>
-                {i + 1}. {q}
-              </b>
-              {!s.turns.some((t) => t.index === i) && <p>未作答</p>}
-              {s.turns
-                .filter((t) => t.index === i)
-                .map((t, j) => (
-                  <p key={j}>
-                    {t.role === 'candidate' ? '我' : '追问'} · {t.text}
-                  </p>
-                ))}
-            </section>
-          ))}
-        </>
-      ) : (
-        <section>
-          <div className="iv-row">
-            <small>
-              第 {s.index + 1} / {s.questions.length} 题 · {s.generator === 'ai' ? 'AI 出题' : '本机出题'}
-            </small>
-            <progress max={s.questions.length} value={s.index + 1} />
-          </div>
-          <h2>{s.questions[s.index]}</h2>
-          {turns.map((t, i) => (
-            <p key={i}>
-              <strong>{t.role === 'candidate' ? '我' : '追问'} · </strong>
-              {t.text}
-            </p>
-          ))}
-          <p>
-            {live
-              ? '说话可打断朗读，停顿约一秒后自动接话。'
-              : '开启后，所选引擎会转写麦克风音频并朗读题目。本机语音模型可离线运行。'}
-          </p>
-          <div className="iv-row">
-            <button onClick={toggle}>
-              {live ? <MicOff /> : <Mic />}
-              {live ? '关闭语音' : '开启双向语音'}
-            </button>
-            {live && (
-              <button onClick={() => voice.current?.speak(line(s)).catch(fail)}>
-                <Volume2 />
-                重读
-              </button>
-            )}
-            <small aria-live="polite">{status || (live ? '麦克风已开启' : '文字练习')}</small>
-          </div>
-          <textarea
-            disabled={busy}
-            value={draft}
-            onChange={(e) => edit(e.target.value)}
-            placeholder="输入回答，或开启语音直接说…"
-          />
-          <div className="iv-row">
-            <button
-              disabled={busy || !draft.trim()}
-              onClick={() => send('answer', draft, voice.current?.flush())}
-            >
-              <Send />
-              提交回答
-            </button>
-            <button
-              disabled={busy}
-              className="iv-main"
-              onClick={() => send('next', draft, voice.current?.flush())}
-            >
-              <SkipForward />
-              {s.index + 1 === s.questions.length ? '完成面试' : '下一题'}
-            </button>
-            {s.index + 1 < s.questions.length && (
-              <button disabled={busy} onClick={() => send('finish', draft, voice.current?.flush())}>
-                提前结束
-              </button>
-            )}
-          </div>
-          <p>下一题将保存当前回答并跳过追问。空白回答记为未作答。</p>
+      {s.ai && s.generator === 'local' && <p role="alert">AI 出题未成功，已使用本机规则出题。</p>}
+      <section>
+        <small>{s.reviewed ? 'AI 复盘' : '本机统计'}</small>
+        <h2>面试报告</h2>
+        <p>{s.report}</p>
+        {reviewing && <p role="status">正在生成复盘…</p>}
+        {s.ai && !s.reviewed && !reviewing && s.turns.length > 0 && (
+          <button onClick={report}>
+            <RotateCcw />
+            重新生成 AI 复盘
+          </button>
+        )}
+      </section>
+      {s.questions.map((q, i) => (
+        <section key={i}>
+          <b>
+            {i + 1}. {q}
+          </b>
+          {!s.turns.some((t) => t.index === i && t.role === 'candidate') && <p>未作答</p>}
+          {s.turns
+            .filter((t) => t.index === i)
+            .map((t, j) => (
+              <p key={j}>
+                {t.role === 'candidate' ? '我' : '追问'} · {t.text}
+              </p>
+            ))}
         </section>
-      )}
+      ))}
       <details>
         <summary>本次面试快照 · {s.resume_title}</summary>
         <p>{s.jd}</p>

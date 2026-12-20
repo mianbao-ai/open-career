@@ -76,7 +76,7 @@ export default function App() {
       return (
         <Interview
           key={page}
-          job={view === 'practice' ? active?.job || null : null}
+          job={active?.job || null}
           resumeText={active?.text || ''}
           resumeTitle={active?.title || ''}
           onBack={() => go(view === 'practice' ? 'edit/' + id : 'library')}

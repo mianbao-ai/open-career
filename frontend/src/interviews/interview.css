@@ -53,10 +53,6 @@
   border-radius: 10px;
   background: var(--accent-soft);
 }
-.oc-interview progress {
-  height: 10px;
-  accent-color: var(--accent);
-}
 .oc-interview button,
 .oc-interview select {
   border-radius: 10px;
@@ -109,22 +105,6 @@
 .oc-interview .iv-record p {
   margin: 3px 0 0;
   font-size: 13px;
-}
-.oc-interview textarea {
-  display: block;
-  margin: 20px 0;
-  padding: 14px;
-  resize: vertical;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  width: 100%;
-  min-height: 130px;
-  color: inherit;
-  background: var(--surface);
-  font: inherit;
-}
-.oc-interview textarea:focus {
-  outline: 2px solid var(--accent);
 }
 .oc-interview label {
   display: inline-flex;
